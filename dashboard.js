@@ -2,7 +2,6 @@
   const STUDY_META_KEY = "sat_study_meta_v1";
   const DAILY_PLAN_KEY = "sat_daily_plan_v1";
   const ACTIVE_TAB_KEY = "sat_active_tab_v1";
-  const HOME_DISMISSED_KEY = "sat_home_dismissed_v1";
 
   function getTodayKey() {
     const d = new Date();
@@ -17,7 +16,7 @@
     return `${h}h ${m}m`;
   }
 
-  /* ---------- Переключение вкладок слева + сохранение при обновлении ---------- */
+  /* ---------- Переключение вкладок слева + поддержка URL (?tab=... & ?auth=...) ---------- */
   function switchTab(tabName, persist = true) {
     if (!tabName) tabName = "dashboard";
     const targetPanel = document.getElementById(`tab-${tabName}`);
@@ -55,324 +54,97 @@
       btn.addEventListener("click", () => switchTab(btn.dataset.gotoTab, true));
     });
 
-    let savedTab = "dashboard";
+    // Приоритет 1: параметр ?tab=qbank / ?tab=modules / ?tab=vocab / ?tab=dashboard в URL
+    let initialTab = null;
     try {
-      const stored = localStorage.getItem(ACTIVE_TAB_KEY);
-      if (stored && document.getElementById(`tab-${stored}`)) {
-        savedTab = stored;
+      const params = new URLSearchParams(window.location.search);
+      const urlTab = (params.get("tab") || "").trim().toLowerCase();
+      if (urlTab && document.getElementById(`tab-${urlTab}`)) {
+        initialTab = urlTab;
       }
     } catch (e) {}
 
-    switchTab(savedTab, false);
-  }
-
-  /* ---------- Home Page (Лендинг с кнопкой Get Started -> Sign Up) ---------- */
-  const AUTH_HINT_KEY = "sat_was_logged_in_v1";
-  let manualHomeOpen = false;
-
-  function getAuthState() {
-    const widget = document.getElementById("auth-widget");
-    if (!widget || widget.children.length === 0) return "pending";
-    if (widget.querySelector(".auth-user-pill") || widget.querySelector("#auth-logout-btn")) {
-      return "logged-in";
-    }
-    if (widget.querySelector("#auth-open-btn")) {
-      return "guest";
-    }
-    return "pending";
-  }
-
-  function updateHomeButtonsForAuthState(state) {
-    const loggedIn = state === "logged-in";
-    const signInBtn = document.getElementById("home-signin-btn");
-    const navStartBtn = document.getElementById("home-nav-start-btn");
-    const heroStartBtn = document.getElementById("home-get-started-btn");
-    const guestBtn = document.getElementById("home-guest-btn");
-    const bottomStartBtn = document.getElementById("home-bottom-start-btn");
-
-    if (signInBtn) signInBtn.classList.toggle("hidden", loggedIn);
-    if (navStartBtn) {
-      navStartBtn.textContent = loggedIn ? "Open Dashboard →" : "Get Started";
-      navStartBtn.dataset.action = loggedIn ? "enter-app" : "signup";
-    }
-    if (heroStartBtn) {
-      heroStartBtn.textContent = loggedIn ? "Open Dashboard →" : "Get Started →";
-      heroStartBtn.dataset.action = loggedIn ? "enter-app" : "signup";
-    }
-    if (guestBtn) {
-      guestBtn.classList.toggle("hidden", loggedIn);
-    }
-    if (bottomStartBtn) {
-      bottomStartBtn.textContent = loggedIn ? "Return to Dashboard →" : "Get Started Free →";
-      bottomStartBtn.dataset.action = loggedIn ? "enter-app" : "signup";
-    }
-  }
-
-  function hideHomePage(markDismissed = false, pushAppHistory = false) {
-    manualHomeOpen = false;
-    const overlay = document.getElementById("sat-home-page");
-    if (overlay) overlay.classList.add("hidden");
-    document.body.classList.remove("home-page-open");
-    if (markDismissed) {
+    // Приоритет 2: последняя открытая вкладка из localStorage
+    if (!initialTab) {
       try {
-        sessionStorage.setItem(HOME_DISMISSED_KEY, "1");
-      } catch (e) {}
-    }
-    if (pushAppHistory && window.location.hash !== "#app") {
-      try {
-        window.history.pushState({ view: "app" }, "", "#app");
-      } catch (e) {}
-    }
-  }
-
-  function showHomePage(isManual = false, pushHomeHistory = false) {
-    if (isManual) manualHomeOpen = true;
-    const overlay = document.getElementById("sat-home-page");
-    if (overlay) {
-      overlay.classList.remove("hidden");
-      overlay.scrollTop = 0;
-    }
-    document.body.classList.add("home-page-open");
-    updateHomeButtonsForAuthState(getAuthState());
-    if (pushHomeHistory && window.location.hash !== "#home") {
-      try {
-        window.history.pushState({ view: "home" }, "", "#home");
-      } catch (e) {}
-    }
-  }
-
-  function initHomePage() {
-    if (document.getElementById("sat-home-page")) return;
-
-    const homeEl = document.createElement("div");
-    homeEl.id = "sat-home-page";
-    homeEl.className = "sat-home-page hidden";
-    homeEl.innerHTML = `
-      <header class="sat-home-nav">
-        <div class="sat-home-brand">
-          <div class="brand-logo">SAT</div>
-          <div>
-            <div class="sat-home-brand-title">SAT Tutor</div>
-            <div class="sat-home-brand-sub">Digital SAT Study Workspace</div>
-          </div>
-        </div>
-        <div class="sat-home-nav-actions">
-          <button type="button" class="sat-home-signin-btn" id="home-signin-btn">Sign In</button>
-          <button type="button" class="sat-home-cta-sm" id="home-nav-start-btn" data-action="signup">Get Started</button>
-        </div>
-      </header>
-
-      <main class="sat-home-main">
-        <section class="sat-home-hero">
-          <span class="sat-home-badge">100% Free Digital SAT Prep</span>
-          <h1 class="sat-home-title">Everything you need to score 1500+ on the Digital SAT</h1>
-          <p class="sat-home-lead">
-            Practice with thousands of realistic Reading &amp; Writing and Math questions, adaptive Bluebook-style modules, interactive vocabulary games, and detailed step-by-step explanations — synced across all your devices.
-          </p>
-          <div class="sat-home-hero-actions">
-            <button type="button" class="sat-home-cta-primary" id="home-get-started-btn" data-action="signup">Get Started →</button>
-            <button type="button" class="sat-home-cta-secondary" id="home-guest-btn">Try without account</button>
-          </div>
-          <div class="sat-home-stats">
-            <div class="sat-home-stat">
-              <strong>3,700+</strong>
-              <span>SAT Questions</span>
-            </div>
-            <div class="sat-home-stat">
-              <strong>1,860+</strong>
-              <span>High-Yield Vocab Words</span>
-            </div>
-            <div class="sat-home-stat">
-              <strong>2-Module</strong>
-              <span>Adaptive Practice Tests</span>
-            </div>
-          </div>
-        </section>
-
-        <section class="sat-home-features">
-          <div class="sat-home-feature-card">
-            <div class="sat-home-feat-icon">📚</div>
-            <h3>Full Question Bank</h3>
-            <p>Filter Reading &amp; Writing and Math questions by domain, subtopic, and difficulty. Built-in Desmos graphing calculator and SAT reference sheet included.</p>
-          </div>
-          <div class="sat-home-feature-card">
-            <div class="sat-home-feat-icon">⚡</div>
-            <h3>Adaptive Practice Modules</h3>
-            <p>Take timed 2-module tests that mirror the real Digital SAT format — Module 2 adapts automatically based on your Module 1 performance.</p>
-          </div>
-          <div class="sat-home-feature-card">
-            <div class="sat-home-feat-icon">🧠</div>
-            <h3>SAT Vocabulary &amp; Games</h3>
-            <p>Master essential SAT words using 3D Flashcards, Match Sprint, and Context Blitz with instant audio pronunciation and progress tracking.</p>
-          </div>
-          <div class="sat-home-feature-card">
-            <div class="sat-home-feat-icon">📈</div>
-            <h3>Smart Analytics &amp; Cloud Sync</h3>
-            <p>Track accuracy by topic, drill your missed questions in one click, build a daily study plan, and keep your progress synced between phone and desktop.</p>
-          </div>
-        </section>
-
-        <section class="sat-home-bottom-cta">
-          <h2>Ready to boost your SAT score?</h2>
-          <p>Create your free account in seconds to save your progress and unlock full cloud sync.</p>
-          <button type="button" class="sat-home-cta-primary" id="home-bottom-start-btn" data-action="signup">Get Started Free →</button>
-        </section>
-
-        <footer class="sat-home-footer">
-          <div class="sat-home-footer-left">
-            <strong>SAT Tutor</strong> · Free Digital SAT Study Workspace
-          </div>
-          <div class="sat-home-footer-right">
-            <span>Questions or feedback?</span>
-            <a href="mailto:info@sattutor.az" class="sat-home-email-link">info@sattutor.az</a>
-            <button type="button" class="sat-home-copy-btn" id="home-copy-email-btn" title="Copy email address">Copy</button>
-          </div>
-        </footer>
-      </main>
-    `;
-
-    document.body.appendChild(homeEl);
-
-    const openSignUp = () => {
-      if (typeof window.openAuthModal === "function") {
-        window.openAuthModal("register");
-      } else {
-        const authBtn = document.getElementById("auth-open-btn");
-        if (authBtn) authBtn.click();
-      }
-    };
-
-    const openSignIn = () => {
-      if (typeof window.openAuthModal === "function") {
-        window.openAuthModal("login");
-      } else {
-        const authBtn = document.getElementById("auth-open-btn");
-        if (authBtn) authBtn.click();
-      }
-    };
-
-    const handlePrimaryAction = btn => {
-      if (btn.dataset.action === "enter-app") {
-        hideHomePage(true, true);
-      } else {
-        openSignUp();
-      }
-    };
-
-    ["home-get-started-btn", "home-nav-start-btn", "home-bottom-start-btn"].forEach(id => {
-      const btn = document.getElementById(id);
-      if (btn) btn.addEventListener("click", () => handlePrimaryAction(btn));
-    });
-
-    const signInBtn = document.getElementById("home-signin-btn");
-    if (signInBtn) signInBtn.addEventListener("click", openSignIn);
-
-    const guestBtn = document.getElementById("home-guest-btn");
-    if (guestBtn) {
-      guestBtn.addEventListener("click", () => hideHomePage(true, true));
-    }
-
-    const copyEmailBtn = document.getElementById("home-copy-email-btn");
-    if (copyEmailBtn) {
-      copyEmailBtn.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText("info@sattutor.az");
-          copyEmailBtn.textContent = "Copied!";
-          copyEmailBtn.classList.add("is-copied");
-          setTimeout(() => {
-            copyEmailBtn.textContent = "Copy";
-            copyEmailBtn.classList.remove("is-copied");
-          }, 1800);
-        } catch (e) {
-          window.location.href = "mailto:info@sattutor.az";
+        const stored = localStorage.getItem(ACTIVE_TAB_KEY);
+        if (stored && document.getElementById(`tab-${stored}`)) {
+          initialTab = stored;
         }
-      });
+      } catch (e) {}
     }
 
-    // Клик по логотипу "SAT Tutor" в сайдбаре возвращает на Home Page
+    switchTab(initialTab || "dashboard", Boolean(initialTab));
+    window.switchAppTab = switchTab;
+  }
+
+  /* ---------- Переход на главную страницу по клику на логотип SAT Tutor ---------- */
+  function initSidebarHomeLink() {
     const sidebarBrand = document.querySelector(".sidebar .sidebar-brand");
-    if (sidebarBrand) {
-      sidebarBrand.classList.add("is-home-link");
-      sidebarBrand.title = "Go to Home Page";
-      sidebarBrand.setAttribute("role", "button");
-      sidebarBrand.setAttribute("tabindex", "0");
-      sidebarBrand.addEventListener("click", () => showHomePage(true, true));
-      sidebarBrand.addEventListener("keydown", e => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          showHomePage(true, true);
-        }
-      });
-    }
+    if (!sidebarBrand || sidebarBrand.tagName === "A") return;
 
-    // Поддержка кнопки "Назад" / "Вперёд" в браузере
-    window.addEventListener("popstate", () => {
-      const h = window.location.hash;
-      if (h === "#home" || (h === "" && getAuthState() === "guest")) {
-        showHomePage(true, false);
-      } else {
-        hideHomePage(false, false);
+    sidebarBrand.classList.add("is-home-link");
+    sidebarBrand.title = "Go to Home Page";
+    sidebarBrand.setAttribute("role", "link");
+    sidebarBrand.setAttribute("tabindex", "0");
+
+    const goHome = () => {
+      window.location.href = "/";
+    };
+
+    sidebarBrand.addEventListener("click", goHome);
+    sidebarBrand.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        goHome();
       }
     });
+  }
 
-    let authResolvedOnce = false;
+  /* ---------- Автооткрытие окна входа/регистрации по ?auth=register | ?auth=login ---------- */
+  function initUrlAuthAction() {
+    let authMode = null;
+    try {
+      const url = new URL(window.location.href);
+      const param = (url.searchParams.get("auth") || "").trim().toLowerCase();
+      if (param === "register" || param === "signup") authMode = "register";
+      else if (param === "login" || param === "signin") authMode = "login";
 
-    const handleAuthStateChange = () => {
-      const state = getAuthState();
-      if (state === "pending") return;
+      if (authMode) {
+        url.searchParams.delete("auth");
+        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      }
+    } catch (e) {}
 
-      updateHomeButtonsForAuthState(state);
+    if (!authMode) return;
 
-      if (state === "logged-in") {
-        try {
-          localStorage.setItem(AUTH_HINT_KEY, "1");
-        } catch (e) {}
-        // Если пользователь только что вошёл с Home Page (или при старте), скрываем Home Page
-        if (!manualHomeOpen || !authResolvedOnce) {
-          hideHomePage(false, false);
-        }
-        authResolvedOnce = true;
-        return;
+    let handled = false;
+    const tryOpen = () => {
+      if (handled) return true;
+      const widget = document.getElementById("auth-widget");
+      if (!widget || widget.children.length === 0) return false;
+
+      // Если пользователь уже вошёл — модалку не открываем
+      if (widget.querySelector(".auth-user-pill") || widget.querySelector("#auth-logout-btn")) {
+        handled = true;
+        return true;
       }
 
-      if (state === "guest") {
-        try {
-          localStorage.removeItem(AUTH_HINT_KEY);
-        } catch (e) {}
-
-        if (!authResolvedOnce) {
-          authResolvedOnce = true;
-          let dismissed = false;
-          try {
-            dismissed = sessionStorage.getItem(HOME_DISMISSED_KEY) === "1";
-          } catch (e) {}
-
-          if (window.location.hash === "#home" || (!dismissed && window.location.hash !== "#app")) {
-            showHomePage(false, false);
-          }
-        }
+      if (widget.querySelector("#auth-open-btn") && typeof window.openAuthModal === "function") {
+        handled = true;
+        window.openAuthModal(authMode);
+        return true;
       }
+      return false;
     };
 
-    const attachAuthObserver = widget => {
-      const obs = new MutationObserver(handleAuthStateChange);
-      obs.observe(widget, { childList: true, subtree: true });
-      handleAuthStateChange();
-    };
+    if (tryOpen()) return;
 
-    const existingWidget = document.getElementById("auth-widget");
-    if (existingWidget) {
-      attachAuthObserver(existingWidget);
-    } else {
-      const bodyObs = new MutationObserver(() => {
-        const w = document.getElementById("auth-widget");
-        if (w) {
-          bodyObs.disconnect();
-          attachAuthObserver(w);
-        }
-      });
-      bodyObs.observe(document.body, { childList: true });
-    }
+    const timer = setInterval(() => {
+      if (tryOpen()) clearInterval(timer);
+    }, 120);
+
+    setTimeout(() => clearInterval(timer), 4000);
   }
 
   /* ---------- Время посещения и стрик (без Visits) ---------- */
@@ -858,6 +630,7 @@
     initDailyPlan();
     initPracticeModules();
     initQuestionBankEnhancements();
-    initHomePage();
+    initSidebarHomeLink();
+    initUrlAuthAction();
   });
 })();

@@ -1719,3 +1719,30 @@ body.dark-theme .sat-home-copy-btn.is-copied {
     align-items: flex-start;
   }
 }
+/* Clean UI: hide redundant subtitles & filler card descriptions in app.html */
+#tab-modules .page-header p,
+#tab-modules .module-card p,
+#tab-vocab .vocab-header p,
+#tab-vocab .page-header p {
+  display: none !important;
+}
+
+#tab-modules .page-header h1,
+#tab-vocab .vocab-header h1,
+#tab-vocab .page-header h1 {
+  margin-bottom: 0 !important;
+}
+
+#tab-modules .module-card {
+  padding: 18px 20px;
+  gap: 10px;
+}
+
+#tab-modules .quick-adaptive-grid .module-card {
+  padding: 16px 20px;
+  gap: 10px;
+}
+
+#tab-modules .module-start-btn {
+  margin-top: 2px;
+}
