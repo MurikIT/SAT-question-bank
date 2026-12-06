@@ -312,8 +312,45 @@
     render();
   }
 
+  /* ---------- Очистка дублей R&W / Math в заголовках и кнопках модулей ---------- */
+  function cleanPracticeModuleCards() {
+    document.querySelectorAll("#tab-modules .module-card").forEach(card => {
+      const h3 = card.querySelector("h3");
+      if (h3) {
+        let title = (h3.textContent || "").trim();
+        // Защищаем официальное название домена "Advanced Math"
+        title = title.replace(/Advanced\s+Math/gi, "__ADV_MATH__");
+        if (/random/i.test(title)) {
+          title = "Random Adaptive Module";
+        } else {
+          title = title
+            .replace(/\s*\((?:R&W|Reading\s*&\s*Writing|Math)\)\s*/gi, " ")
+            .replace(/\b(?:R&W|Reading\s*&\s*Writing|Math)\b/gi, "")
+            .replace(/\s{2,}/g, " ")
+            .trim();
+        }
+        title = title.replace(/__ADV_MATH__/g, "Advanced Math");
+        if (title) h3.textContent = title;
+      }
+
+      const btn = card.querySelector(".module-start-btn");
+      if (btn) {
+        const rawBtn = (btn.textContent || "").trim();
+        if (/sprint/i.test(rawBtn)) {
+          btn.textContent = "Start Sprint →";
+        } else if (/test/i.test(rawBtn)) {
+          btn.textContent = "Start Test →";
+        } else {
+          btn.textContent = "Start Module →";
+        }
+      }
+    });
+  }
+
   /* ---------- Фильтр и запуск Адаптивных Модулей ---------- */
   function initPracticeModules() {
+    cleanPracticeModuleCards();
+
     document.querySelectorAll("#modules-filter-pills .mod-filter-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         const filter = btn.dataset.modFilter || "all";
