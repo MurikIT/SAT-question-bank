@@ -342,6 +342,30 @@
     render();
   }
 
+  /* ---------- Убираем стрелки (→ / ↗) на кнопках действий ---------- */
+  function stripActionButtonArrows() {
+    const excludedIds = new Set([
+      "prev-btn", "next-btn", "fc-prev-btn", "fc-next-btn",
+      "vz-prev-btn", "vz-next-btn", "back-btn"
+    ]);
+    const cleanBtn = (el) => {
+      if (!el || excludedIds.has(el.id)) return;
+      if (el.children.length > 0) return;
+      const txt = (el.textContent || "").trim();
+      if (/[→↗]\s*$/.test(txt)) {
+        el.textContent = txt.replace(/\s*[→↗]+\s*$/, "").trim();
+      }
+    };
+    const runClean = () => {
+      document.querySelectorAll("button, a.btn, .history-action-btn, .dash-card-link").forEach(cleanBtn);
+    };
+    runClean();
+    // Повторяем после асинхронной отрисовки карточек дашборда и словаря
+    window.addEventListener("sat:vocab-loaded", () => setTimeout(runClean, 40));
+    window.addEventListener("sat:history-updated", () => setTimeout(runClean, 40));
+    setTimeout(runClean, 400);
+  }
+
   /* ---------- Очистка дублей R&W / Math в заголовках и кнопках модулей ---------- */
   function cleanPracticeModuleCards() {
     document.querySelectorAll("#tab-modules .module-card").forEach(card => {
@@ -365,14 +389,7 @@
 
       const btn = card.querySelector(".module-start-btn");
       if (btn) {
-        const rawBtn = (btn.textContent || "").trim();
-        if (/sprint/i.test(rawBtn)) {
-          btn.textContent = "Start Sprint →";
-        } else if (/test/i.test(rawBtn)) {
-          btn.textContent = "Start Test →";
-        } else {
-          btn.textContent = "Start Module →";
-        }
+        btn.textContent = "Start";
       }
     });
   }
@@ -736,6 +753,7 @@
     initStudyTracker();
     initDailyPlan();
     initPracticeModules();
+    stripActionButtonArrows();
     initQuestionBankEnhancements();
     initSidebarHomeLink();
     initUrlAuthAction();

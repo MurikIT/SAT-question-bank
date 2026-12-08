@@ -382,7 +382,7 @@ a {
   border-radius: 18px;
   padding: 20px 22px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   grid-auto-rows: auto;
   column-gap: 12px;
@@ -390,10 +390,14 @@ a {
   align-items: center;
   text-decoration: none;
   box-shadow: var(--shadow-sm);
+}
+
+a.feature-card {
+  cursor: pointer;
   transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
 }
 
-.feature-card:hover {
+a.feature-card:hover {
   border-color: var(--primary);
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
@@ -425,17 +429,6 @@ a {
   color: var(--text);
 }
 
-.card-arrow {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-subtle);
-  transition: transform 0.16s ease, color 0.16s ease;
-}
-
-.feature-card:hover .card-arrow {
-  color: var(--primary);
-  transform: translate(2px, -2px);
-}
 
 .feature-card p {
   grid-column: 1 / -1;
