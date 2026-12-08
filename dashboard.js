@@ -101,6 +101,36 @@
     });
   }
 
+  /* ---------- Открытие конкретного режима Vocabulary по ?tab=vocab&mode=... ---------- */
+  function initUrlVocabMode() {
+    let targetMode = null;
+    try {
+      const url = new URL(window.location.href);
+      const tabParam = (url.searchParams.get("tab") || "").trim().toLowerCase();
+      const modeParam = (url.searchParams.get("mode") || url.searchParams.get("vmode") || "").trim().toLowerCase();
+      if (tabParam === "vocab" && ["bank", "flashcards", "match", "blitz"].includes(modeParam)) {
+        targetMode = modeParam;
+        url.searchParams.delete("mode");
+        url.searchParams.delete("vmode");
+        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      }
+    } catch (e) {}
+
+    if (!targetMode) return;
+
+    const activateMode = () => {
+      switchTab("vocab", true);
+      const btn = document.querySelector(`#vocab-mode-tabs .vocab-mode-btn[data-vmode="${targetMode}"]`);
+      if (btn) btn.click();
+    };
+
+    // Активируем сразу после инициализации vocab.js и повторно после загрузки vocab.json
+    setTimeout(activateMode, 60);
+    window.addEventListener("sat:vocab-loaded", () => {
+      setTimeout(activateMode, 30);
+    }, { once: true });
+  }
+
   /* ---------- Автооткрытие окна входа/регистрации по ?auth=register | ?auth=login ---------- */
   function initUrlAuthAction() {
     let authMode = null;
@@ -618,6 +648,40 @@
     renderQuestionBankUI();
   }
 
+  /* ---------- Единые минималистичные SVG-иконки в сайдбаре и теме ---------- */
+  const SIDEBAR_SVG_ICONS = {
+    dashboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+    plan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>',
+    qbank: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>',
+    modules: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+    vocab: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>'
+  };
+
+  function resolveSidebarIconKey(btn) {
+    const tab = (btn.dataset.tab || "").trim().toLowerCase();
+    const label = (btn.textContent || "").trim().toLowerCase();
+    if (tab === "dashboard" || label.includes("dashboard")) return "dashboard";
+    if (tab === "plan" || tab === "study-plan" || tab === "studyplan" || label.includes("study plan") || label.includes("plan")) return "plan";
+    if (tab === "qbank" || label.includes("question bank")) return "qbank";
+    if (tab === "modules" || label.includes("module") || label.includes("practice")) return "modules";
+    if (tab === "vocab" || label.includes("vocab")) return "vocab";
+    return null;
+  }
+
+  function initSidebarSvgIcons() {
+    document.querySelectorAll(".nav-tab-btn").forEach(btn => {
+      const key = resolveSidebarIconKey(btn);
+      if (!key || !SIDEBAR_SVG_ICONS[key]) return;
+      const iconEl = btn.querySelector(".nav-icon");
+      if (iconEl) {
+        iconEl.innerHTML = SIDEBAR_SVG_ICONS[key];
+        iconEl.classList.add("is-svg-icon");
+      }
+    });
+  }
+
   /* ---------- Тёмная тема (Dark Mode) ---------- */
   const THEME_STORAGE_KEY = "sat_theme_v1";
 
@@ -625,15 +689,20 @@
     document.body.classList.toggle("dark-theme", isDark);
     const sideBtn = document.getElementById("theme-toggle-btn");
     const testBtn = document.getElementById("test-theme-toggle-btn");
+    const svgIcon = isDark ? SIDEBAR_SVG_ICONS.sun : SIDEBAR_SVG_ICONS.moon;
 
     if (sideBtn) {
       const icon = sideBtn.querySelector(".theme-toggle-icon");
       const text = sideBtn.querySelector(".theme-toggle-text");
-      if (icon) icon.textContent = isDark ? "☀️" : "🌙";
+      if (icon) {
+        icon.innerHTML = svgIcon;
+        icon.classList.add("is-svg-icon");
+      }
       if (text) text.textContent = isDark ? "Light Mode" : "Dark Mode";
     }
     if (testBtn) {
-      testBtn.textContent = isDark ? "☀️" : "🌙";
+      testBtn.innerHTML = svgIcon;
+      testBtn.classList.add("is-svg-theme-btn");
       testBtn.title = isDark ? "Switch to Light Mode" : "Switch to Dark Mode";
     }
   }
@@ -661,6 +730,7 @@
   }
 
   window.addEventListener("DOMContentLoaded", () => {
+    initSidebarSvgIcons();
     initThemeToggle();
     initTabs();
     initStudyTracker();
@@ -669,5 +739,6 @@
     initQuestionBankEnhancements();
     initSidebarHomeLink();
     initUrlAuthAction();
+    initUrlVocabMode();
   });
 })();

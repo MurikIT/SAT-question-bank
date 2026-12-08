@@ -45,8 +45,8 @@
       <a href="/" class="site-brand" aria-label="SAT Tutor Home">
         <span class="brand-logo">SAT</span>
         <span>
-          <span class="brand-title" style="display:block;">SAT Tutor</span>
-          <span class="brand-sub" style="display:block;">Digital SAT Study Workspace</span>
+          <span class="brand-title">SAT Tutor</span>
+          <span class="brand-sub">Digital SAT Study Workspace</span>
         </span>
       </a>
 
@@ -57,7 +57,7 @@
       </nav>
 
       <div class="site-actions">
-        <button type="button" class="theme-btn" id="landing-theme-btn" aria-label="Toggle dark mode" title="Toggle theme">🌙</button>
+        <button type="button" class="theme-btn" id="landing-theme-btn" aria-label="Toggle dark mode" title="Toggle theme"></button>
         <a href="/app.html?auth=login" class="btn btn-sm btn-secondary">Sign In</a>
         <a href="/app.html?auth=register" class="btn btn-sm btn-primary">Sign Up</a>
       </div>
@@ -75,74 +75,117 @@
       <span class="hero-badge">1,860+ High-Yield SAT Words</span>
       <h1>Digital SAT Vocabulary &amp; Games</h1>
       <p class="hero-lead">
-        Master essential SAT words with 3D Flashcards, Match Sprint, Context Blitz, and audio pronunciation.
+        Pick a study mode below to jump straight into flashcards, matching sprints, or context drills.
       </p>
-      <div class="hero-actions">
-        <a href="/app.html?tab=vocab" class="btn btn-lg btn-primary">Open SAT Vocabulary →</a>
-        <a href="/app.html?auth=register" class="btn btn-lg btn-secondary">Sync Progress</a>
-      </div>
     </section>
 
-    <section>
+    <section aria-label="Vocabulary study modes">
       <div class="cards-2">
-        <article class="feature-card">
-          <div class="feat-icon">📚</div>
+        <a href="/app.html?tab=vocab&mode=bank" class="feature-card">
+          <span class="feat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>
           <h3>Word Bank</h3>
+          <span class="card-arrow" aria-hidden="true">↗</span>
           <p>1,860+ SAT words with definitions, synonyms, examples, and audio.</p>
-        </article>
-        <article class="feature-card">
-          <div class="feat-icon">🃏</div>
+        </a>
+
+        <a href="/app.html?tab=vocab&mode=flashcards" class="feature-card">
+          <span class="feat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
           <h3>3D Flashcards</h3>
+          <span class="card-arrow" aria-hidden="true">↗</span>
           <p>Flip cards and track Learning vs. Mastered words.</p>
-        </article>
-        <article class="feature-card">
-          <div class="feat-icon">⚡</div>
+        </a>
+
+        <a href="/app.html?tab=vocab&mode=match" class="feature-card">
+          <span class="feat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
           <h3>Match Sprint</h3>
+          <span class="card-arrow" aria-hidden="true">↗</span>
           <p>Timed word-to-definition matching challenge.</p>
-        </article>
-        <article class="feature-card">
-          <div class="feat-icon">🎯</div>
+        </a>
+
+        <a href="/app.html?tab=vocab&mode=blitz" class="feature-card">
+          <span class="feat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg></span>
           <h3>Context Blitz</h3>
+          <span class="card-arrow" aria-hidden="true">↗</span>
           <p>Fill-in-the-blank practice for SAT Words in Context.</p>
-        </article>
+        </a>
       </div>
     </section>
-
-    <section class="bottom-cta">
-      <h2>Build your SAT vocabulary faster</h2>
-      <a href="/app.html?tab=vocab" class="btn btn-lg btn-primary">Launch Vocabulary Trainer →</a>
-    </section>
-
-    <footer class="site-footer">
-      <div class="footer-top">
-        <div>
-          <strong style="color: var(--text);">SAT Tutor</strong> · Digital SAT Study Workspace
-        </div>
-        <div class="footer-links">
-          <a href="/">Home</a>
-          <a href="/question-bank/">Question Bank</a>
-          <a href="/practice-tests/">Practice Tests</a>
-          <a href="/vocabulary/">Vocabulary</a>
-          <a href="/app.html">Workspace</a>
-        </div>
-      </div>
-      <div class="footer-top">
-        <span>© 2026 SAT Tutor (sattutor.az)</span>
-        <div class="footer-contact">
-          <a href="mailto:info@sattutor.az" class="email-link">info@sattutor.az</a>
-          <button type="button" class="copy-btn" id="copy-email-btn">Copy</button>
-        </div>
-      </div>
-    </footer>
   </main>
+
+  <section class="cta-band" aria-label="Get started">
+    <div class="cta-band-inner">
+      <div class="cta-band-copy">
+        <span class="cta-eyebrow">1,860+ high-yield words</span>
+        <h2>Build your SAT vocabulary faster.</h2>
+      </div>
+      <div class="cta-band-actions">
+        <a href="/app.html?tab=vocab" class="btn btn-lg btn-primary">Open Vocabulary ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer-band">
+    <div class="footer-band-inner">
+      <div class="footer-band-grid">
+        <div class="footer-brand-col">
+          <a href="/" class="footer-brand-link">
+            <span class="brand-logo">SAT</span>
+            <span class="footer-brand-name">SAT Tutor</span>
+          </a>
+          <p class="footer-brand-desc">
+            Digital SAT practice questions, adaptive Bluebook-style modules, and vocabulary drills in one workspace.
+          </p>
+        </div>
+
+        <div class="footer-col">
+          <h3>Explore</h3>
+          <ul>
+            <li><a href="/question-bank/">Question Bank</a></li>
+            <li><a href="/practice-tests/">Practice Tests</a></li>
+            <li><a href="/vocabulary/">Vocabulary</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h3>Account</h3>
+          <ul>
+            <li><a href="/app.html?auth=login">Sign In</a></li>
+            <li><a href="/app.html?auth=register">Create Account ↗</a></li>
+            <li><a href="/app.html">Try without account</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h3>Contact</h3>
+          <ul>
+            <li class="footer-email-row">
+              <a href="mailto:info@sattutor.az" class="footer-email-link">info@sattutor.az</a>
+              <button type="button" class="copy-btn" id="copy-email-btn">Copy</button>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-band-bottom">
+        <p class="footer-disclaimer">
+          SAT® is a trademark registered by the College Board, which is not affiliated with, and does not endorse, SAT Tutor.
+        </p>
+        <div class="footer-meta-row">
+          <span>© 2026 SAT Tutor. All rights reserved.</span>
+        </div>
+      </div>
+    </div>
+  </footer>
 
   <script>
     (function () {
+      const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+      const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
       const themeBtn = document.getElementById("landing-theme-btn");
       function syncThemeIcon() {
         if (!themeBtn) return;
         const dark = document.body.classList.contains("dark-theme");
-        themeBtn.textContent = dark ? "☀️" : "🌙";
+        themeBtn.innerHTML = dark ? SUN : MOON;
       }
       syncThemeIcon();
       if (themeBtn) {
@@ -159,7 +202,7 @@
         copyBtn.addEventListener("click", async () => {
           try {
             await navigator.clipboard.writeText("info@sattutor.az");
-            copyBtn.textContent = "Copied!";
+            copyBtn.textContent = "Copied";
             copyBtn.classList.add("is-copied");
             setTimeout(() => {
               copyBtn.textContent = "Copy";
