@@ -330,3 +330,218 @@ body.dark .auth-google-btn:hover,
 [data-theme="dark"] .auth-google-btn:hover {
   background: #1e293b;
 }
+
+/* ==========================================================================
+   RESPONSIVE IN-FLOW AUTH WIDGET & DARK-THEME SUPPORT
+   ========================================================================== */
+#auth-widget.is-topbar-inline,
+#auth-widget.is-mobile-inline,
+#auth-widget.is-mobile-bar {
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  z-index: auto !important;
+  margin: 0 !important;
+}
+
+#auth-widget.is-topbar-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+
+#auth-widget.is-mobile-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+#auth-widget.is-mobile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+#auth-widget .auth-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#auth-widget .auth-user-pill {
+  max-width: min(260px, 100%);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#auth-widget.is-mobile-bar .auth-user-pill {
+  flex: 1 1 auto;
+  max-width: none;
+  font-size: 12.5px;
+  padding: 6px 10px;
+}
+
+#auth-widget.is-mobile-inline .auth-btn,
+#auth-widget.is-mobile-bar .auth-btn {
+  padding: 7px 11px;
+  font-size: 12.5px;
+  border-radius: 9px;
+}
+
+.auth-modal {
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: clamp(18px, 4vw, 24px);
+}
+
+/* Поддержка класса body.dark-theme (основная тёмная тема SAT Tutor) */
+body.dark-theme .auth-modal {
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #334155;
+}
+
+body.dark-theme .auth-subtitle,
+body.dark-theme .auth-close {
+  color: #94a3b8;
+}
+
+body.dark-theme .auth-field label {
+  color: #cbd5e1;
+}
+
+body.dark-theme .auth-field input {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: #334155;
+}
+
+body.dark-theme .auth-tabs {
+  background: #0f172a;
+}
+
+body.dark-theme .auth-tab {
+  color: #94a3b8;
+}
+
+body.dark-theme .auth-tab.active {
+  background: #334155;
+  color: #ffffff;
+}
+
+body.dark-theme .auth-user-pill {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: #334155;
+}
+
+body.dark-theme .auth-btn.secondary {
+  background: #1e293b;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+body.dark-theme .auth-btn.secondary:hover {
+  background: #334155;
+}
+
+body.dark-theme .auth-divider::before,
+body.dark-theme .auth-divider::after {
+  border-color: #334155;
+}
+
+body.dark-theme .auth-google-btn {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: #334155;
+}
+
+body.dark-theme .auth-google-btn:hover {
+  background: #1e293b;
+}
+
+/* Кнопка Sign In / Sync и профиль в левом нижнем углу (.sidebar-footer) */
+#auth-widget.is-sidebar-footer {
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  z-index: auto !important;
+  width: 100%;
+  margin: 2px 0 0 !important;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+#auth-widget.is-sidebar-footer .auth-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22);
+}
+
+#auth-widget.is-sidebar-footer .auth-btn.secondary {
+  padding: 8px 12px;
+  font-size: 12.5px;
+  box-shadow: none;
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+#auth-widget.is-sidebar-footer .auth-btn.secondary:hover {
+  background: #e2e8f0;
+}
+
+#auth-widget.is-sidebar-footer .auth-user-pill {
+  width: 100%;
+  max-width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  box-shadow: none;
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+#auth-widget.is-sidebar-footer .auth-user-pill span:not(.auth-sync-dot) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#auth-widget .auth-sync-dot {
+  flex-shrink: 0;
+}
+
+body.dark-theme #auth-widget.is-sidebar-footer .auth-user-pill {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f8fafc;
+}
+
+body.dark-theme #auth-widget.is-sidebar-footer .auth-btn.secondary {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+body.dark-theme #auth-widget.is-sidebar-footer .auth-btn.secondary:hover {
+  background: #334155;
+  color: #ffffff;
+}

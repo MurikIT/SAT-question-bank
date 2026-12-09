@@ -1,6 +1,8 @@
 (function () {
+  const MOBILE_BP_QUERY = "(max-width: 900px)";
+
   function isMobileViewport() {
-    return window.matchMedia("(max-width: 860px)").matches;
+    return window.matchMedia(MOBILE_BP_QUERY).matches;
   }
 
   function hasAnyModalOpen() {
@@ -31,40 +33,114 @@
     }
   }
 
-  function syncMobileAuthPlacement() {
+  function ensureWorkspaceTopbar() {
+    let topbar = document.getElementById("workspace-topbar");
+    if (topbar) return topbar;
+
+    const main = document.querySelector("#menu-screen .main-content");
+    if (!main) return null;
+
+    topbar = document.createElement("div");
+    topbar.id = "workspace-topbar";
+    topbar.className = "workspace-topbar";
+    main.insertBefore(topbar, main.firstChild);
+    return topbar;
+  }
+
+  function ensureMobileHeaderRow() {
+    const sidebar = document.querySelector("#menu-screen .sidebar");
+    if (!sidebar) return { topRow: null, actions: null };
+
+    let topRow = sidebar.querySelector(".sidebar-top-row");
+    let actions = document.getElementById("mobile-header-actions");
+
+    if (!topRow) {
+      const brand = sidebar.querySelector(".sidebar-brand");
+      if (!brand) return { topRow: null, actions: null };
+      topRow = document.createElement("div");
+      topRow.className = "sidebar-top-row";
+      brand.parentElement.insertBefore(topRow, brand);
+      topRow.appendChild(brand);
+    }
+
+    if (!actions) {
+      actions = document.createElement("div");
+      actions.id = "mobile-header-actions";
+      actions.className = "mobile-header-actions";
+      topRow.appendChild(actions);
+    }
+
+    return { topRow, actions };
+  }
+
+  function syncThemeBtnPlacement(mobile, actions) {
+    const themeBtn = document.getElementById("theme-toggle-btn");
+    if (!themeBtn) return;
+
+    if (mobile && actions) {
+      if (themeBtn.parentElement !== actions) {
+        actions.insertBefore(themeBtn, actions.firstChild);
+      }
+      if (!themeBtn.classList.contains("is-mobile-theme-btn")) {
+        themeBtn.classList.add("is-mobile-theme-btn");
+      }
+    } else {
+      const footer = document.querySelector("#menu-screen .sidebar-footer");
+      if (footer && themeBtn.parentElement !== footer) {
+        footer.insertBefore(themeBtn, footer.firstChild);
+      }
+      if (themeBtn.classList.contains("is-mobile-theme-btn")) {
+        themeBtn.classList.remove("is-mobile-theme-btn");
+      }
+    }
+  }
+
+  function syncResponsivePlacement() {
+    const mobile = isMobileViewport();
+    const { topRow, actions } = ensureMobileHeaderRow();
+    syncThemeBtnPlacement(mobile, actions);
+
     const widget = document.getElementById("auth-widget");
     if (!widget) return;
 
-    const mobile = isMobileViewport();
     const isLoggedIn = Boolean(
       widget.querySelector(".auth-user-pill") || widget.querySelector("#auth-logout-btn")
     );
 
-    if (mobile && isLoggedIn) {
-      const brand = document.querySelector(".sidebar .sidebar-brand");
-      if (brand && widget.previousElementSibling !== brand) {
-        brand.insertAdjacentElement("afterend", widget);
+    if (!mobile) {
+      // Desktop & Laptop (> 900px): place in bottom-left .sidebar-footer under Dark Mode & stats
+      const footer = document.querySelector("#menu-screen .sidebar-footer");
+      if (footer && widget.parentElement !== footer) {
+        footer.appendChild(widget);
+      }
+      if (!widget.classList.contains("is-sidebar-footer")) {
+        widget.classList.add("is-sidebar-footer");
+      }
+      widget.classList.remove("is-topbar-inline", "is-mobile-inline", "is-mobile-bar", "is-mobile-floating");
+      return;
+    }
+
+    // Mobile & Tablet portrait (<= 900px)
+    widget.classList.remove("is-sidebar-footer", "is-topbar-inline", "is-mobile-floating");
+
+    if (isLoggedIn && topRow) {
+      // Logged-in user pill gets its own full-width row inside sidebar under the brand
+      if (widget.previousElementSibling !== topRow || widget.parentElement !== topRow.parentElement) {
+        topRow.insertAdjacentElement("afterend", widget);
+      }
+      if (!widget.classList.contains("is-mobile-bar")) {
+        widget.classList.add("is-mobile-bar");
+      }
+      widget.classList.remove("is-mobile-inline");
+    } else if (actions) {
+      // Guest "Sign In / Sync" button sits neatly inline next to theme button in header
+      if (widget.parentElement !== actions) {
+        actions.appendChild(widget);
       }
       if (!widget.classList.contains("is-mobile-inline")) {
         widget.classList.add("is-mobile-inline");
       }
-      if (widget.classList.contains("is-mobile-floating")) {
-        widget.classList.remove("is-mobile-floating");
-      }
-    } else {
-      if (widget.parentElement !== document.body) {
-        document.body.appendChild(widget);
-      }
-      if (widget.classList.contains("is-mobile-inline")) {
-        widget.classList.remove("is-mobile-inline");
-      }
-      if (mobile) {
-        if (!widget.classList.contains("is-mobile-floating")) {
-          widget.classList.add("is-mobile-floating");
-        }
-      } else if (widget.classList.contains("is-mobile-floating")) {
-        widget.classList.remove("is-mobile-floating");
-      }
+      widget.classList.remove("is-mobile-bar");
     }
   }
 
@@ -95,7 +171,7 @@
         lastVh = vh;
         document.documentElement.style.setProperty("--app-vh", `${vh}px`);
       }
-      syncMobileAuthPlacement();
+      syncResponsivePlacement();
     };
     setAppVh();
 
@@ -110,7 +186,7 @@
       rafId = requestAnimationFrame(() => {
         rafId = null;
         syncBodyScrollLock();
-        syncMobileAuthPlacement();
+        syncResponsivePlacement();
         if (isMobileViewport()) {
           enhanceMobilePassages();
         }
@@ -118,7 +194,14 @@
     };
 
     const observer = new MutationObserver(mutations => {
-      const hasRelevantChange = mutations.some(m => m.target !== document.body);
+      const widget = document.getElementById("auth-widget");
+      if (widget && widget.parentElement === document.body) {
+        syncResponsivePlacement();
+      }
+      const hasRelevantChange = mutations.some(m =>
+        m.target !== document.body ||
+        (m.type === "childList" && (m.addedNodes.length > 0 || m.removedNodes.length > 0))
+      );
       if (hasRelevantChange) {
         scheduleSync();
       }
@@ -157,6 +240,9 @@
     initMobileViewportFixes();
     enhanceMobilePassages();
     syncBodyScrollLock();
-    syncMobileAuthPlacement();
+    syncResponsivePlacement();
+    // Catch async module auth.js injection right after initial paint
+    setTimeout(syncResponsivePlacement, 250);
+    setTimeout(syncResponsivePlacement, 900);
   });
 })();

@@ -2200,3 +2200,440 @@ body.dark-theme .vocab-st-btn.active-learning {
     padding: 0;
   }
 }
+
+/* ==========================================================================
+   FULL RESPONSIVE OVERHAUL (LAPTOPS, 125%-150% DPI, TABLETS & PHONES)
+   ========================================================================== */
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+}
+
+.sidebar-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.mobile-header-actions {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.main-content {
+  max-width: 1160px;
+  padding: 24px clamp(16px, 2.8vw, 34px) 24px;
+}
+
+.workspace-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: 36px;
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+
+.workspace-topbar:empty {
+  display: none;
+  min-height: 0;
+  margin-bottom: 0;
+}
+
+.page-header {
+  gap: 12px 16px;
+  margin-bottom: 18px;
+}
+
+.page-header h1 {
+  font-size: clamp(21px, 2.4vw, 26px);
+}
+
+.vocab-header-actions {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.vocab-search-input {
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+/* Ноутбуки и Windows-масштаб 125%–150% (901px–1260px) */
+@media (max-width: 1260px) {
+  .sidebar {
+    width: 220px;
+    padding: 18px 12px;
+    gap: 18px;
+  }
+
+  .nav-tab-btn {
+    padding: 10px 12px 10px 14px;
+    font-size: 13.5px;
+    gap: 10px;
+  }
+
+  .vocab-stats-bar {
+    padding: 12px 14px;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 1120px) {
+  .qbank-smart-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-widgets-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1040px) {
+  .sidebar {
+    width: 204px;
+    padding: 16px 10px;
+  }
+
+  .qbank-topics-columns,
+  .vocab-cards-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .modules-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Невысокие экраны ноутбуков (например 1366x768 или 1920x1080 @ 150% = 1280x720) */
+@media (min-width: 901px) and (max-height: 760px) {
+  .main-content {
+    padding-top: 12px;
+    padding-bottom: 14px;
+  }
+
+  .workspace-topbar {
+    margin-bottom: 6px;
+  }
+
+  .page-header,
+  #tab-modules .page-header,
+  .vocab-header {
+    margin-bottom: 10px;
+  }
+
+  #tab-modules .quick-adaptive-grid {
+    margin-bottom: 10px;
+  }
+
+  .vocab-stats-bar {
+    padding: 10px 14px;
+    margin-bottom: 10px;
+  }
+
+  .vocab-controls {
+    margin-bottom: 8px;
+  }
+}
+
+@media (min-width: 901px) and (max-height: 640px) {
+  #tab-modules.active,
+  #tab-vocab.active {
+    overflow-y: auto;
+  }
+
+  #preset-modules-grid,
+  .vocab-cards-grid {
+    overflow-y: visible;
+    flex: 0 0 auto;
+  }
+}
+
+/* Планшеты (портрет) и мобильные устройства (<= 900px) */
+@media (max-width: 900px) {
+  .app-shell {
+    flex-direction: column;
+    height: auto;
+    max-height: none;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .workspace-topbar {
+    display: none !important;
+  }
+
+  .sidebar {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    border-right: none;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 10px 12px 8px !important;
+    gap: 8px !important;
+  }
+
+  body.dark-theme .sidebar {
+    border-bottom-color: #1e293b;
+  }
+
+  .mobile-header-actions {
+    display: inline-flex;
+  }
+
+  .mobile-header-actions #theme-toggle-btn.is-mobile-theme-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 9px;
+    flex-shrink: 0;
+  }
+
+  .mobile-header-actions #theme-toggle-btn.is-mobile-theme-btn .theme-toggle-text {
+    display: none;
+  }
+
+  .sidebar-brand {
+    padding: 0 !important;
+    gap: 9px !important;
+    min-width: 0;
+  }
+
+  .brand-logo {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 10px !important;
+    font-size: 12px !important;
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    font-size: 15px !important;
+  }
+
+  .brand-sub {
+    font-size: 11px !important;
+  }
+
+  .sidebar-nav {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px !important;
+    padding: 2px 0 !important;
+    scrollbar-width: none;
+  }
+
+  .sidebar-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sidebar-nav .nav-tab-btn {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    justify-content: center;
+    white-space: nowrap !important;
+    padding: 7px 11px !important;
+    font-size: 12.5px !important;
+    gap: 6px !important;
+    border-radius: 10px !important;
+    line-height: 1.2 !important;
+  }
+
+  .nav-tab-btn::before {
+    left: 16%;
+    right: 16%;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    transform: scaleX(0);
+  }
+
+  .nav-tab-btn.active::before {
+    transform: scaleX(1);
+  }
+
+  .nav-tab-btn:hover,
+  .nav-tab-btn.active {
+    transform: none;
+  }
+
+  .nav-tab-btn .nav-icon.is-svg-icon {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .sidebar-footer {
+    display: none;
+  }
+
+  .main-content {
+    height: auto;
+    overflow: visible;
+    padding: 16px 14px 28px;
+  }
+
+  #tab-dashboard.active,
+  #tab-qbank.active,
+  #tab-modules.active,
+  #tab-vocab.active {
+    height: auto;
+    overflow: visible;
+  }
+
+  #preset-modules-grid,
+  .vocab-cards-grid,
+  .vocab-add-grid {
+    overflow: visible;
+    padding: 0;
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-widgets-grid,
+  .modules-grid,
+  .qbank-topics-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .qbank-search-form {
+    width: 100%;
+  }
+
+  .qbank-search-input {
+    flex: 1;
+    width: auto;
+  }
+}
+
+/* Компактные телефоны (<= 520px) */
+@media (max-width: 520px) {
+  .brand-sub {
+    display: none;
+  }
+
+  .main-content {
+    padding: 14px 12px 24px;
+  }
+
+  .page-header {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .page-header .quick-go-btn {
+    width: 100%;
+    text-align: center;
+  }
+
+  .dash-card {
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .activity-metrics {
+    gap: 8px;
+  }
+
+  .activity-box {
+    padding: 10px 6px;
+  }
+
+  .activity-val {
+    font-size: 16px;
+  }
+
+  .activity-lbl {
+    font-size: 11px;
+  }
+
+  .daily-plan-form {
+    gap: 6px;
+  }
+
+  .daily-plan-form input {
+    min-width: 0;
+  }
+
+  .qbank-smart-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .modules-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .modules-filter-pills {
+    width: 100%;
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .modules-filter-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .modules-filter-pills .mod-filter-btn {
+    flex: 1 0 auto;
+    text-align: center;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .vocab-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+  }
+
+  .vocab-kpi-chip {
+    justify-content: space-between;
+    padding: 7px 10px;
+  }
+
+  .vocab-mastery-wrap {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+  }
+
+  .vocab-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .vocab-search-input {
+    width: 100%;
+    flex: none;
+  }
+
+  .vocab-card {
+    padding: 14px;
+  }
+
+  .adaptive-score-banner {
+    padding: 14px 16px;
+    gap: 10px;
+  }
+
+  .adaptive-score-num {
+    font-size: 28px;
+  }
+}
