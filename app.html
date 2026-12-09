@@ -8,6 +8,8 @@
   gtag('js', new Date());
   gtag('config', 'G-M77GB3BB30');
   </script>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
   <link rel="stylesheet" href="auth.css">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -29,6 +31,13 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 </head>
 <body>
+  <script>
+    try {
+      if (localStorage.getItem("sat_theme_v1") === "dark") {
+        document.body.classList.add("dark-theme");
+      }
+    } catch (e) {}
+  </script>
   <!-- ЭКРАН 1: ОБОЛОЧКА С ЛЕВЫМ МЕНЮ (DASHBOARD / QUESTION BANK / PRACTICE MODULES) -->
   <div id="menu-screen" class="app-shell">
     <aside class="sidebar">
@@ -75,8 +84,80 @@
           <span class="pill-label">Study streak</span>
           <strong id="sidebar-streak">1 day</strong>
         </div>
+        <div id="auth-cached-slot" class="auth-cached-slot"></div>
       </div>
     </aside>
+    <script>
+      (function () {
+        try {
+          var slot = document.getElementById("auth-cached-slot");
+          if (!slot) return;
+          var email = "";
+          var raw = localStorage.getItem("sat_auth_user_v1");
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed && parsed.email) {
+              email = String(parsed.email).trim();
+            }
+          }
+          var mobile = window.matchMedia && window.matchMedia("(max-width: 900px)").matches;
+          var topRow = document.querySelector("#menu-screen .sidebar-top-row");
+          var actions = document.getElementById("mobile-header-actions");
+
+          if (email) {
+            window.__satAuthCacheHit = true;
+            var pill = document.createElement("div");
+            pill.className = "auth-user-pill";
+            var dot = document.createElement("span");
+            dot.className = "auth-sync-dot";
+            var text = document.createElement("span");
+            text.textContent = email;
+            pill.appendChild(dot);
+            pill.appendChild(text);
+
+            var outBtn = document.createElement("button");
+            outBtn.type = "button";
+            outBtn.className = "auth-btn secondary";
+            outBtn.dataset.cachedAuth = "logout";
+            outBtn.textContent = "Sign Out";
+
+            slot.appendChild(pill);
+            slot.appendChild(outBtn);
+
+            if (mobile && topRow) {
+              topRow.insertAdjacentElement("afterend", slot);
+              slot.classList.add("is-mobile-bar");
+            } else {
+              slot.classList.add("is-sidebar-footer");
+            }
+          } else {
+            window.__satAuthCacheHit = false;
+            var inBtn = document.createElement("button");
+            inBtn.type = "button";
+            inBtn.className = "auth-btn";
+            inBtn.dataset.cachedAuth = "open";
+            inBtn.textContent = "Sign In / Sync";
+            slot.appendChild(inBtn);
+
+            if (mobile && actions) {
+              actions.appendChild(slot);
+              slot.classList.add("is-mobile-inline");
+            } else {
+              slot.classList.add("is-sidebar-footer");
+            }
+          }
+
+          slot.addEventListener("click", function (e) {
+            var btn = e.target && e.target.closest ? e.target.closest("button[data-cached-auth]") : null;
+            if (!btn) return;
+            var action = btn.dataset.cachedAuth;
+            window.__satPendingAuthAction = action;
+            btn.disabled = true;
+            btn.textContent = action === "logout" ? "Signing out..." : "Loading...";
+          });
+        } catch (e) {}
+      })();
+    </script>
 
     <main class="main-content">
       <div id="workspace-topbar" class="workspace-topbar"></div>

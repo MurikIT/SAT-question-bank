@@ -545,3 +545,120 @@ body.dark-theme #auth-widget.is-sidebar-footer .auth-btn.secondary:hover {
   background: #334155;
   color: #ffffff;
 }
+
+/* ==========================================================================
+   INSTANT CACHED AUTH SLOT (0ms RENDER) & ZERO-FLICKER HYDRATION
+   ========================================================================== */
+#auth-widget.auth-widget-hydrating,
+#auth-widget:empty,
+#auth-cached-slot:empty {
+  display: none !important;
+}
+
+#auth-cached-slot.is-sidebar-footer {
+  position: static !important;
+  width: 100%;
+  margin: 2px 0 0 !important;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+#auth-cached-slot.is-sidebar-footer .auth-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22);
+  white-space: nowrap;
+}
+
+#auth-cached-slot.is-sidebar-footer .auth-btn.secondary {
+  padding: 8px 12px;
+  font-size: 12.5px;
+  box-shadow: none;
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+#auth-cached-slot.is-sidebar-footer .auth-btn.secondary:hover {
+  background: #e2e8f0;
+}
+
+#auth-cached-slot.is-sidebar-footer .auth-user-pill {
+  width: 100%;
+  max-width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  box-shadow: none;
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  min-width: 0;
+}
+
+#auth-cached-slot.is-sidebar-footer .auth-user-pill span:not(.auth-sync-dot) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#auth-cached-slot.is-mobile-inline {
+  position: static !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+#auth-cached-slot.is-mobile-bar {
+  position: static !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+#auth-cached-slot.is-mobile-bar .auth-user-pill {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  font-size: 12.5px;
+  padding: 6px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#auth-cached-slot.is-mobile-inline .auth-btn,
+#auth-cached-slot.is-mobile-bar .auth-btn {
+  padding: 7px 11px;
+  font-size: 12.5px;
+  border-radius: 9px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#auth-cached-slot .auth-sync-dot {
+  flex-shrink: 0;
+}
+
+body.dark-theme #auth-cached-slot.is-sidebar-footer .auth-user-pill,
+body.dark-theme #auth-cached-slot.is-mobile-bar .auth-user-pill {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f8fafc;
+}
+
+body.dark-theme #auth-cached-slot.is-sidebar-footer .auth-btn.secondary,
+body.dark-theme #auth-cached-slot.is-mobile-bar .auth-btn.secondary {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}

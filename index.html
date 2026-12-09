@@ -45,6 +45,14 @@
       if (localStorage.getItem("sat_theme_v1") === "dark") {
         document.body.classList.add("dark-theme");
       }
+      var satAuthRaw = localStorage.getItem("sat_auth_user_v1");
+      if (satAuthRaw) {
+        var satAuthObj = JSON.parse(satAuthRaw);
+        if (satAuthObj && satAuthObj.email) {
+          document.body.classList.add("is-signed-in");
+          window.__satCachedUserEmail = String(satAuthObj.email);
+        }
+      }
     } catch (e) {}
   </script>
 
@@ -66,8 +74,13 @@
 
       <div class="site-actions">
         <button type="button" class="theme-btn" id="landing-theme-btn" aria-label="Toggle dark mode" title="Toggle theme"></button>
-        <a href="/app.html?auth=login" class="btn btn-sm btn-secondary">Sign In</a>
-        <a href="/app.html?auth=register" class="btn btn-sm btn-primary">Sign Up</a>
+        <a href="/app.html?auth=login" class="btn btn-sm btn-secondary auth-guest-only">Sign In</a>
+        <a href="/app.html?auth=register" class="btn btn-sm btn-primary auth-guest-only">Sign Up</a>
+        <a href="/app.html" class="nav-user-pill auth-user-only" title="Open Dashboard">
+          <span class="nav-sync-dot" aria-hidden="true"></span>
+          <span class="nav-user-email js-user-email">Signed in</span>
+        </a>
+        <a href="/app.html" class="btn btn-sm btn-primary auth-user-only">Open Dashboard</a>
       </div>
     </div>
   </header>
@@ -127,12 +140,14 @@
   <section class="cta-band" aria-label="Get started">
     <div class="cta-band-inner">
       <div class="cta-band-copy">
-        <span class="cta-eyebrow">Ready when you are</span>
+        <span class="cta-eyebrow auth-guest-only">Ready when you are</span>
+        <span class="cta-eyebrow auth-user-only">Signed in as <span class="js-user-email">your account</span></span>
         <h2>Make your next SAT practice session count.</h2>
       </div>
       <div class="cta-band-actions">
-        <a href="/app.html" class="btn btn-lg btn-secondary">Try without account</a>
-        <a href="/app.html?auth=register" class="btn btn-lg btn-primary">Create Account</a>
+        <a href="/app.html" class="btn btn-lg btn-secondary auth-guest-only">Try without account</a>
+        <a href="/app.html?auth=register" class="btn btn-lg btn-primary auth-guest-only">Create Account</a>
+        <a href="/app.html" class="btn btn-lg btn-primary auth-user-only">Open Dashboard</a>
       </div>
     </div>
   </section>
@@ -162,9 +177,14 @@
         <div class="footer-col">
           <h3>Account</h3>
           <ul>
-            <li><a href="/app.html?auth=login">Sign In</a></li>
-            <li><a href="/app.html?auth=register">Create Account</a></li>
-            <li><a href="/app.html">Try without account</a></li>
+            <li class="auth-guest-only"><a href="/app.html?auth=login">Sign In</a></li>
+            <li class="auth-guest-only"><a href="/app.html?auth=register">Create Account</a></li>
+            <li class="auth-guest-only"><a href="/app.html">Try without account</a></li>
+            <li class="auth-user-only"><a href="/app.html">Open Dashboard</a></li>
+            <li class="auth-user-only footer-user-status">
+              <span class="nav-sync-dot" aria-hidden="true"></span>
+              <span class="js-user-email">Signed in</span>
+            </li>
           </ul>
         </div>
 
@@ -226,6 +246,70 @@
           }
         });
       }
+
+      // Sync signed-in UI from localStorage cache (instant) + fallback read-only check of Firebase IndexedDB
+      function applySignedInState(email) {
+        const clean = (email || "").trim();
+        if (clean) {
+          document.body.classList.add("is-signed-in");
+          document.querySelectorAll(".js-user-email").forEach(el => {
+            el.textContent = clean;
+          });
+        } else {
+          document.body.classList.remove("is-signed-in");
+        }
+      }
+
+      if (window.__satCachedUserEmail) {
+        applySignedInState(window.__satCachedUserEmail);
+      } else if (typeof indexedDB !== "undefined" && typeof indexedDB.databases === "function") {
+        indexedDB.databases().then(dbs => {
+          const hasFbDb = Array.isArray(dbs) && dbs.some(d => d && d.name === "firebaseLocalStorageDb");
+          if (!hasFbDb) return;
+          const req = indexedDB.open("firebaseLocalStorageDb");
+          req.onsuccess = () => {
+            try {
+              const db = req.result;
+              if (!db.objectStoreNames.contains("firebaseLocalStorage")) {
+                db.close();
+                return;
+              }
+              const tx = db.transaction("firebaseLocalStorage", "readonly");
+              const getAllReq = tx.objectStore("firebaseLocalStorage").getAll();
+              getAllReq.onsuccess = () => {
+                try {
+                  const rows = getAllReq.result || [];
+                  for (let i = 0; i < rows.length; i++) {
+                    const row = rows[i];
+                    const val = row && row.value;
+                    if (val && typeof val === "object" && typeof val.email === "string" && val.email.includes("@")) {
+                      const email = val.email.trim();
+                      try {
+                        localStorage.setItem("sat_auth_user_v1", JSON.stringify({ email: email, ts: Date.now() }));
+                      } catch (e) {}
+                      applySignedInState(email);
+                      break;
+                    }
+                  }
+                } finally {
+                  db.close();
+                }
+              };
+              getAllReq.onerror = () => db.close();
+            } catch (e) {}
+          };
+        }).catch(() => {});
+      }
+
+      window.addEventListener("storage", e => {
+        if (e.key !== "sat_auth_user_v1") return;
+        try {
+          const parsed = e.newValue ? JSON.parse(e.newValue) : null;
+          applySignedInState(parsed && parsed.email ? parsed.email : "");
+        } catch (err) {
+          applySignedInState("");
+        }
+      });
     })();
   </script>
 </body>

@@ -935,3 +935,73 @@ body {
     padding: 16px;
   }
 }
+
+/* ==========================================================================
+   SIGNED-IN STATE ON STATIC SEO PAGES (ZERO-FLICKER VIA body.is-signed-in)
+   ========================================================================== */
+body.is-signed-in .auth-guest-only {
+  display: none !important;
+}
+
+body:not(.is-signed-in) .auth-user-only {
+  display: none !important;
+}
+
+.nav-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 215px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.nav-user-pill:hover {
+  background: var(--surface-soft);
+  border-color: var(--primary);
+}
+
+.nav-user-email {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.footer-user-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--text-subtle);
+  max-width: 220px;
+}
+
+.footer-user-status .js-user-email {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 680px) {
+  .nav-user-pill {
+    display: none !important;
+  }
+}

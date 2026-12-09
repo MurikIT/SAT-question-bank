@@ -1,8 +1,75 @@
 (function () {
   const MOBILE_BP_QUERY = "(max-width: 900px)";
+  const AUTH_CACHE_KEY = "sat_auth_user_v1";
+  const AUTH_HYDRATE_GRACE_MS = 3500;
+  const OBSERVER_CONFIG = {
+    attributes: true,
+    childList: true,
+    subtree: true,
+    attributeFilter: ["class"]
+  };
+
+  const pageBootTs = Date.now();
+  let graceTimerId = null;
+  let domObserver = null;
+  let isSyncing = false;
 
   function isMobileViewport() {
     return window.matchMedia(MOBILE_BP_QUERY).matches;
+  }
+
+  function setClass(el, cls, shouldHave) {
+    if (!el) return;
+    const has = el.classList.contains(cls);
+    if (shouldHave && !has) {
+      el.classList.add(cls);
+    } else if (!shouldHave && has) {
+      el.classList.remove(cls);
+    }
+  }
+
+  function runWithoutObserver(fn) {
+    if (isSyncing) return;
+    isSyncing = true;
+    if (domObserver) {
+      domObserver.disconnect();
+    }
+    try {
+      fn();
+    } finally {
+      if (domObserver && document.body) {
+        domObserver.observe(document.body, OBSERVER_CONFIG);
+      }
+      isSyncing = false;
+    }
+  }
+
+  function readAuthCache() {
+    try {
+      const raw = localStorage.getItem(AUTH_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.email ? String(parsed.email).trim() : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeAuthCache(email) {
+    const clean = (email || "").trim();
+    if (!clean) return;
+    try {
+      if (readAuthCache() !== clean) {
+        localStorage.setItem(AUTH_CACHE_KEY, JSON.stringify({ email: clean, ts: Date.now() }));
+      }
+    } catch (e) {}
+  }
+
+  function clearAuthCache() {
+    window.__satAuthCacheHit = false;
+    try {
+      localStorage.removeItem(AUTH_CACHE_KEY);
+    } catch (e) {}
   }
 
   function hasAnyModalOpen() {
@@ -24,27 +91,8 @@
     if (locked === lastLockedState) return;
     lastLockedState = locked;
 
-    if (locked) {
-      document.body.classList.add("mobile-modal-open");
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.classList.remove("mobile-modal-open");
-      document.body.style.overflow = "";
-    }
-  }
-
-  function ensureWorkspaceTopbar() {
-    let topbar = document.getElementById("workspace-topbar");
-    if (topbar) return topbar;
-
-    const main = document.querySelector("#menu-screen .main-content");
-    if (!main) return null;
-
-    topbar = document.createElement("div");
-    topbar.id = "workspace-topbar";
-    topbar.className = "workspace-topbar";
-    main.insertBefore(topbar, main.firstChild);
-    return topbar;
+    setClass(document.body, "mobile-modal-open", locked);
+    document.body.style.overflow = locked ? "hidden" : "";
   }
 
   function ensureMobileHeaderRow() {
@@ -81,67 +129,169 @@
       if (themeBtn.parentElement !== actions) {
         actions.insertBefore(themeBtn, actions.firstChild);
       }
-      if (!themeBtn.classList.contains("is-mobile-theme-btn")) {
-        themeBtn.classList.add("is-mobile-theme-btn");
-      }
+      setClass(themeBtn, "is-mobile-theme-btn", true);
     } else {
       const footer = document.querySelector("#menu-screen .sidebar-footer");
       if (footer && themeBtn.parentElement !== footer) {
         footer.insertBefore(themeBtn, footer.firstChild);
       }
-      if (themeBtn.classList.contains("is-mobile-theme-btn")) {
-        themeBtn.classList.remove("is-mobile-theme-btn");
-      }
+      setClass(themeBtn, "is-mobile-theme-btn", false);
     }
   }
 
-  function syncResponsivePlacement() {
+  function placeAuthElement(el, mobile, isLoggedIn, topRow, actions) {
+    if (!el) return;
+
+    if (!mobile) {
+      const footer = document.querySelector("#menu-screen .sidebar-footer");
+      if (footer && el.parentElement !== footer) {
+        footer.appendChild(el);
+      }
+      setClass(el, "is-sidebar-footer", true);
+      setClass(el, "is-topbar-inline", false);
+      setClass(el, "is-mobile-inline", false);
+      setClass(el, "is-mobile-bar", false);
+      setClass(el, "is-mobile-floating", false);
+      return;
+    }
+
+    setClass(el, "is-sidebar-footer", false);
+    setClass(el, "is-topbar-inline", false);
+    setClass(el, "is-mobile-floating", false);
+
+    if (isLoggedIn && topRow) {
+      if (el.previousElementSibling !== topRow || el.parentElement !== topRow.parentElement) {
+        topRow.insertAdjacentElement("afterend", el);
+      }
+      setClass(el, "is-mobile-bar", true);
+      setClass(el, "is-mobile-inline", false);
+    } else if (actions) {
+      if (el.parentElement !== actions) {
+        actions.appendChild(el);
+      }
+      setClass(el, "is-mobile-inline", true);
+      setClass(el, "is-mobile-bar", false);
+    }
+  }
+
+  function findLogoutBtn(widget) {
+    if (!widget) return null;
+    return (
+      widget.querySelector("#auth-logout-btn") ||
+      Array.from(widget.querySelectorAll("button")).find(b =>
+        /sign\s*out|log\s*out/i.test(b.textContent || "")
+      ) ||
+      null
+    );
+  }
+
+  function findSignInBtn(widget) {
+    if (!widget) return null;
+    return (
+      widget.querySelector("#auth-open-btn") ||
+      Array.from(widget.querySelectorAll("button")).find(b =>
+        /sign\s*in/i.test(b.textContent || "")
+      ) ||
+      null
+    );
+  }
+
+  function removeCachedSlot() {
+    const slot = document.getElementById("auth-cached-slot");
+    if (slot) slot.remove();
+  }
+
+  function flushPendingAuthAction(widget, isLoggedIn) {
+    const pending = window.__satPendingAuthAction;
+    if (!pending) return;
+
+    if (pending === "logout" && isLoggedIn) {
+      window.__satPendingAuthAction = null;
+      clearAuthCache();
+      const outBtn = findLogoutBtn(widget);
+      if (outBtn) setTimeout(() => outBtn.click(), 0);
+    } else if (pending === "open" && !isLoggedIn) {
+      window.__satPendingAuthAction = null;
+      setTimeout(() => {
+        if (typeof window.openAuthModal === "function") {
+          window.openAuthModal("login");
+        } else {
+          const inBtn = findSignInBtn(widget);
+          if (inBtn) inBtn.click();
+        }
+      }, 0);
+    }
+  }
+
+  function syncResponsivePlacementInternal() {
     const mobile = isMobileViewport();
     const { topRow, actions } = ensureMobileHeaderRow();
     syncThemeBtnPlacement(mobile, actions);
 
+    const cachedSlot = document.getElementById("auth-cached-slot");
     const widget = document.getElementById("auth-widget");
+    const expectedSignedIn = Boolean(window.__satAuthCacheHit && readAuthCache());
+
+    if (cachedSlot) {
+      const slotHasUser = Boolean(cachedSlot.querySelector(".auth-user-pill"));
+      placeAuthElement(cachedSlot, mobile, slotHasUser, topRow, actions);
+    }
+
     if (!widget) return;
 
-    const isLoggedIn = Boolean(
-      widget.querySelector(".auth-user-pill") || widget.querySelector("#auth-logout-btn")
-    );
+    const pill = widget.querySelector(".auth-user-pill");
+    const logoutBtn = findLogoutBtn(widget);
+    const signInBtn = findSignInBtn(widget);
+    const isLoggedIn = Boolean(pill || logoutBtn);
+    const hasGuestUi = Boolean(signInBtn && !isLoggedIn);
 
-    if (!mobile) {
-      // Desktop & Laptop (> 900px): place in bottom-left .sidebar-footer under Dark Mode & stats
-      const footer = document.querySelector("#menu-screen .sidebar-footer");
-      if (footer && widget.parentElement !== footer) {
-        footer.appendChild(widget);
-      }
-      if (!widget.classList.contains("is-sidebar-footer")) {
-        widget.classList.add("is-sidebar-footer");
-      }
-      widget.classList.remove("is-topbar-inline", "is-mobile-inline", "is-mobile-bar", "is-mobile-floating");
+    placeAuthElement(widget, mobile, isLoggedIn, topRow, actions);
+
+    if (!isLoggedIn && !hasGuestUi) {
+      setClass(widget, "auth-widget-hydrating", true);
       return;
     }
 
-    // Mobile & Tablet portrait (<= 900px)
-    widget.classList.remove("is-sidebar-footer", "is-topbar-inline", "is-mobile-floating");
-
-    if (isLoggedIn && topRow) {
-      // Logged-in user pill gets its own full-width row inside sidebar under the brand
-      if (widget.previousElementSibling !== topRow || widget.parentElement !== topRow.parentElement) {
-        topRow.insertAdjacentElement("afterend", widget);
+    if (isLoggedIn) {
+      const emailText = pill ? (pill.textContent || "").replace(/\s+/g, " ").trim() : "";
+      if (emailText) {
+        writeAuthCache(emailText);
       }
-      if (!widget.classList.contains("is-mobile-bar")) {
-        widget.classList.add("is-mobile-bar");
+      window.__satAuthCacheHit = true;
+      if (graceTimerId) {
+        clearTimeout(graceTimerId);
+        graceTimerId = null;
       }
-      widget.classList.remove("is-mobile-inline");
-    } else if (actions) {
-      // Guest "Sign In / Sync" button sits neatly inline next to theme button in header
-      if (widget.parentElement !== actions) {
-        actions.appendChild(widget);
-      }
-      if (!widget.classList.contains("is-mobile-inline")) {
-        widget.classList.add("is-mobile-inline");
-      }
-      widget.classList.remove("is-mobile-bar");
+      removeCachedSlot();
+      setClass(widget, "auth-widget-hydrating", false);
+      flushPendingAuthAction(widget, true);
+      return;
     }
+
+    if (expectedSignedIn && cachedSlot) {
+      const elapsed = Date.now() - pageBootTs;
+      if (elapsed < AUTH_HYDRATE_GRACE_MS) {
+        setClass(widget, "auth-widget-hydrating", true);
+        if (!graceTimerId) {
+          graceTimerId = setTimeout(() => {
+            graceTimerId = null;
+            syncResponsivePlacement();
+          }, AUTH_HYDRATE_GRACE_MS - elapsed + 40);
+        }
+        return;
+      }
+      clearAuthCache();
+    } else if (!expectedSignedIn) {
+      clearAuthCache();
+    }
+
+    removeCachedSlot();
+    setClass(widget, "auth-widget-hydrating", false);
+    flushPendingAuthAction(widget, false);
+  }
+
+  function syncResponsivePlacement() {
+    runWithoutObserver(syncResponsivePlacementInternal);
   }
 
   function enhanceMobilePassages() {
@@ -180,24 +330,49 @@
       window.visualViewport.addEventListener("resize", setAppVh, { passive: true });
     }
 
+    document.addEventListener(
+      "click",
+      e => {
+        const btn = e.target && e.target.closest ? e.target.closest("#auth-widget button") : null;
+        if (!btn) return;
+        if (btn.id === "auth-logout-btn" || /sign\s*out|log\s*out/i.test(btn.textContent || "")) {
+          clearAuthCache();
+        }
+      },
+      true
+    );
+
     let rafId = null;
     const scheduleSync = () => {
       if (rafId !== null) return;
       rafId = requestAnimationFrame(() => {
         rafId = null;
-        syncBodyScrollLock();
-        syncResponsivePlacement();
-        if (isMobileViewport()) {
-          enhanceMobilePassages();
-        }
+        runWithoutObserver(() => {
+          syncBodyScrollLock();
+          syncResponsivePlacementInternal();
+          if (isMobileViewport()) {
+            enhanceMobilePassages();
+          }
+        });
       });
     };
 
-    const observer = new MutationObserver(mutations => {
+    domObserver = new MutationObserver(mutations => {
+      if (isSyncing) return;
+
       const widget = document.getElementById("auth-widget");
-      if (widget && widget.parentElement === document.body) {
-        syncResponsivePlacement();
+      if (widget) {
+        const needsImmediateAuthSync =
+          widget.parentElement === document.body ||
+          mutations.some(
+            m => m.type === "childList" && (m.target === widget || widget.contains(m.target))
+          );
+        if (needsImmediateAuthSync) {
+          syncResponsivePlacement();
+          return;
+        }
       }
+
       const hasRelevantChange = mutations.some(m =>
         m.target !== document.body ||
         (m.type === "childList" && (m.addedNodes.length > 0 || m.removedNodes.length > 0))
@@ -207,12 +382,7 @@
       }
     });
 
-    observer.observe(document.body, {
-      attributes: true,
-      childList: true,
-      subtree: true,
-      attributeFilter: ["class"]
-    });
+    domObserver.observe(document.body, OBSERVER_CONFIG);
 
     document.addEventListener("click", e => {
       const targetEl = e.target && e.target.closest ? e.target : null;
@@ -241,7 +411,6 @@
     enhanceMobilePassages();
     syncBodyScrollLock();
     syncResponsivePlacement();
-    // Catch async module auth.js injection right after initial paint
     setTimeout(syncResponsivePlacement, 250);
     setTimeout(syncResponsivePlacement, 900);
   });
