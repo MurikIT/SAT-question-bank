@@ -1124,50 +1124,7 @@ body.dark-theme .match-word-pos {
     font-size: 14px !important;
   }
 
-  /* 2. Виджет авторизации:
-     - В гостевом режиме (is-mobile-floating) плавает сверху справа при скролле
-     - После входа (is-mobile-inline) статично стоит под SAT Tutor и синей иконкой */
-  #auth-widget.is-mobile-floating {
-    position: fixed !important;
-    top: max(10px, env(safe-area-inset-top)) !important;
-    right: 12px !important;
-    bottom: auto !important;
-    left: auto !important;
-    z-index: 9998 !important;
-    width: auto !important;
-    margin: 0 !important;
-  }
-
-  #auth-widget.is-mobile-inline {
-    position: static !important;
-    top: auto !important;
-    right: auto !important;
-    bottom: auto !important;
-    left: auto !important;
-    width: 100% !important;
-    margin: 2px 0 2px !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    gap: 8px !important;
-    z-index: auto !important;
-  }
-
-  #auth-widget.is-mobile-inline .auth-user-pill {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 12.5px;
-    padding: 6px 10px;
-  }
-
-  #auth-widget.is-mobile-inline .auth-btn {
-    flex-shrink: 0;
-    padding: 6px 12px;
-    font-size: 12.5px;
-  }
+  /* 2. Виджет авторизации управляется через auth.css и mobile.js (.is-mobile-inline / .is-mobile-bar) */
 
   /* 3. Question Bank / Practice: сам экран вопроса скроллится целиком, а блоки текста и вопроса без внутреннего скролла */
   .test-container {
@@ -1841,5 +1798,174 @@ body.dark-theme #test-theme-toggle-btn.is-svg-theme-btn {
   .nav-tab-btn .nav-icon.is-svg-icon svg {
     width: 15px;
     height: 15px;
+  }
+}
+
+/* ==========================================================================
+   RESPONSIVE IMPROVEMENTS FOR VOCABULARY TABS, 3D FLASHCARDS & MINI-GAMES
+   ========================================================================== */
+.vocab-mode-tabs {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.fc-stage {
+  min-height: 240px;
+  padding: 4px 0 14px;
+}
+
+.fc-card-3d {
+  width: min(720px, 100%);
+  height: clamp(270px, 46dvh, 400px);
+}
+
+.fc-face {
+  padding: clamp(22px, 3vw, 34px) clamp(18px, 3.5vw, 40px);
+  overflow-y: auto;
+}
+
+.fc-word {
+  font-size: clamp(28px, 4.4vw, 44px);
+  overflow-wrap: anywhere;
+}
+
+.fc-def {
+  font-size: clamp(16px, 2vw, 20px);
+}
+
+.match-board {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr);
+}
+
+.blitz-prompt-card {
+  padding: clamp(16px, 2.5vw, 26px);
+}
+
+.blitz-sentence {
+  font-size: clamp(16px, 2.1vw, 19px);
+}
+
+.vocab-zoom-card {
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: clamp(18px, 3vw, 26px);
+}
+
+.vz-word {
+  font-size: clamp(22px, 4vw, 30px);
+}
+
+@media (max-width: 1260px) {
+  .vocab-mode-btn {
+    padding: 6px 11px;
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 900px) {
+  #tab-vocab.active:not(.hidden) {
+    overflow: visible !important;
+    height: auto !important;
+    min-height: auto !important;
+  }
+
+  #tab-vocab.active:not(.hidden) .vocab-view:not(.hidden) {
+    overflow: visible !important;
+    height: auto !important;
+    min-height: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .vocab-header-actions {
+    width: 100%;
+  }
+
+  #vocab-mode-tabs {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    border-radius: 14px !important;
+    gap: 6px !important;
+    padding: 5px !important;
+  }
+
+  #vocab-mode-tabs .vocab-mode-btn {
+    min-height: 38px;
+    text-align: center;
+    justify-content: center;
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+
+  .match-board {
+    grid-template-columns: 1fr !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .fc-stage {
+    min-height: auto !important;
+    padding-bottom: 14px !important;
+  }
+
+  .fc-card-3d {
+    height: clamp(290px, 48dvh, 360px) !important;
+  }
+}
+
+@media (max-width: 700px) {
+  .blitz-options {
+    grid-template-columns: 1fr !important;
+  }
+
+  .fc-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .fc-grade-btns {
+    grid-column: 1 / -1;
+    order: -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .fc-btn-learning,
+  .fc-btn-mastered {
+    padding: 10px 12px;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .fc-toolbar {
+    gap: 8px;
+  }
+
+  .fc-meta {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .game-hud {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .game-pill {
+    font-size: 12.5px;
+    padding: 5px 9px;
+  }
+
+  .vz-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .vz-nav-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
 }

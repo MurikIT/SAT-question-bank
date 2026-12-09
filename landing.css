@@ -819,3 +819,119 @@ body.dark-theme .copy-btn.is-copied {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   ENHANCED MULTI-DEVICE RESPONSIVE BREAKPOINTS (TABLETS, LAPTOPS & PHONES)
+   ========================================================================== */
+html,
+body {
+  overflow-x: clip;
+}
+
+.stats-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.feature-card,
+.domain-group-card,
+.stat-card {
+  min-width: 0;
+}
+
+/* Планшеты (641px–960px): сохраняем удобные 2–3 колонки вместо 1 растянутой */
+@media (max-width: 960px) and (min-width: 641px) {
+  .stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cards-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cards-2,
+  .domain-group-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .stat-card {
+    padding: 12px 8px;
+  }
+
+  .stat-card strong {
+    font-size: 20px;
+  }
+
+  .stat-card span {
+    font-size: 11.5px;
+  }
+
+  .cards-2,
+  .cards-3,
+  .domain-group-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 11px 12px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 440px) {
+  .site-nav-inner {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .brand-logo {
+    width: 34px;
+    height: 34px;
+    font-size: 12px;
+  }
+
+  .brand-title {
+    font-size: 15px;
+  }
+
+  .site-actions {
+    gap: 6px;
+  }
+
+  .site-actions .btn-sm {
+    padding: 7px 10px;
+    font-size: 12.5px;
+  }
+
+  .theme-btn {
+    width: 33px;
+    height: 33px;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cta-band-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cta-band-actions .btn-lg {
+    width: 100%;
+    text-align: center;
+  }
+
+  .feature-card,
+  .domain-group-card {
+    padding: 16px;
+  }
+}

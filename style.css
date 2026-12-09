@@ -1903,3 +1903,205 @@ code.currency-dollar {
 .math-stimulus-block li:last-child {
   margin-bottom: 0;
 }
+
+/* ==========================================================================
+   FULL RESPONSIVE POLISH FOR BLUEBOOK TEST, SETUP, SUMMARY, DESMOS & REF SHEET
+   ========================================================================== */
+.test-container {
+  padding: clamp(12px, 1.8vw, 18px) clamp(14px, 2.2vw, 28px);
+}
+
+.bluebook-workspace {
+  gap: clamp(14px, 2vw, 24px);
+}
+
+.passage-panel,
+.answer-panel {
+  padding: clamp(16px, 2.2vw, 26px);
+}
+
+.passage-text,
+.question-box,
+.math-prompt-text {
+  font-size: clamp(15.5px, 1.35vw, 18px);
+}
+
+.option-btn {
+  padding: clamp(12px, 1.4vw, 15px) clamp(14px, 1.8vw, 22px);
+  font-size: clamp(14.5px, 1.25vw, 16px);
+}
+
+.modal-card {
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+
+.spr-input-container {
+  max-width: min(320px, 100%);
+}
+
+.spr-blank-input {
+  max-width: 100%;
+}
+
+/* Планшеты и мобильные (<= 900px) */
+@media (max-width: 900px) {
+  .cards-grid,
+  .bluebook-workspace {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .test-container {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    padding: 10px 12px calc(76px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .bluebook-workspace {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    height: auto;
+    min-height: auto;
+    overflow: visible;
+  }
+
+  .passage-panel,
+  .answer-panel {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: auto;
+    max-height: none;
+    overflow: visible;
+    border-radius: 16px;
+    padding: 14px;
+  }
+
+  .bluebook-workspace.math-centered-mode {
+    grid-template-columns: 1fr;
+  }
+
+  .bluebook-workspace.math-centered-mode .answer-panel {
+    padding: 16px 14px;
+  }
+
+  .question-nav-bottom {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    margin-top: 0;
+    padding: 9px 12px max(11px, env(safe-area-inset-bottom, 0px));
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+    z-index: 60;
+  }
+
+  body.dark-theme .question-nav-bottom {
+    background: #0f172a;
+    border-top-color: #1e293b;
+  }
+
+  .nav-arrows-bar {
+    padding-top: 14px;
+  }
+
+  .nav-arrows-bar #prev-btn,
+  .nav-arrows-bar #next-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 16px;
+    font-size: 14.5px;
+  }
+
+  .desmos-floating-window,
+  .ref-sheet-floating-window {
+    left: 8px !important;
+    right: 8px !important;
+    top: max(10px, env(safe-area-inset-top, 10px)) !important;
+    width: calc(100vw - 16px) !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: min(76dvh, 520px) !important;
+    max-height: 82dvh !important;
+    resize: none;
+  }
+
+  .ref-sheet-floating-window {
+    height: auto !important;
+  }
+}
+
+/* Компактные телефоны (<= 640px) */
+@media (max-width: 640px) {
+  .option-btn img:not([role='math']),
+  .option-btn svg:not(.katex svg) {
+    max-width: 100% !important;
+    width: auto !important;
+    margin: 8px 0 4px 0;
+  }
+
+  .math-visual-holder img,
+  .math-visual-holder svg:not(.katex svg),
+  .math-stimulus-block img:not([role='math']),
+  .math-stimulus-block svg:not(.katex svg) {
+    max-width: 100% !important;
+  }
+
+  .math-stimulus-block th,
+  .math-stimulus-block td {
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+
+  .spr-blank-input {
+    width: 100%;
+    max-width: 240px;
+  }
+
+  .question-picker-popup {
+    max-height: 62dvh;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 520px) {
+  .setup-start-btn,
+  .controls-bar .primary-btn {
+    width: 100%;
+    text-align: center;
+  }
+
+  .setup-topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .setup-chip-btn {
+    flex: 1 1 auto;
+    text-align: center;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+
+  .ref-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .spr-table {
+    display: block !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .eliminate-btn {
+    width: 34px;
+    border-radius: 14px;
+  }
+}
