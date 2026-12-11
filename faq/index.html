@@ -383,9 +383,12 @@
 
   <script>
     (function () {
-      // Получатель отзывов в Gmail через FormSubmit.
-      // После первого письма и активации можешь заменить email ниже на секретный токен из письма FormSubmit.
+      // Рекомендуемый быстрый вариант (AWS, ответ < 1 сек, 250 писем/мес бесплатно):
+      // получи бесплатный ключ на https://web3forms.com для alizada.murad11@gmail.com и вставь сюда.
+      const WEB3FORMS_ACCESS_KEY = "";
+      // Запасной вариант (FormSubmit), если ключ Web3Forms пока пустой:
       const FEEDBACK_RECIPIENT = "alizada.murad11@gmail.com";
+      const SEND_TIMEOUT_MS = 12000;
 
       const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
       const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
@@ -615,30 +618,58 @@
             submitBtn.textContent = "Sending...";
           }
 
-          const payload = {
-            _subject: "[SAT Tutor " + selectedType + "] " + selectedRating + "/5 — " + nameVal,
-            _captcha: "false",
-            _template: "table",
-            topic: selectedType,
-            rating: selectedRating + " / 5",
-            name: nameVal,
-            email: emailVal || "Not provided",
-            message: messageVal
-          };
-          if (emailVal) {
-            payload._replyto = emailVal;
-          }
+          const subjectLine = "[SAT Tutor " + selectedType + "] " + selectedRating + "/5 — " + nameVal;
+          const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const timeoutId = setTimeout(() => {
+            if (controller) controller.abort();
+          }, SEND_TIMEOUT_MS);
 
           try {
-            const resp = await fetch("https://formsubmit.co/ajax/" + encodeURIComponent(FEEDBACK_RECIPIENT), {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "Accept": "application/json"
-              },
-              body: JSON.stringify(payload)
-            });
-            const data = await resp.json().catch(() => ({}));
+            let resp;
+            let data = {};
+
+            if (WEB3FORMS_ACCESS_KEY && WEB3FORMS_ACCESS_KEY.trim()) {
+              const fd = new FormData();
+              fd.append("access_key", WEB3FORMS_ACCESS_KEY.trim());
+              fd.append("subject", subjectLine);
+              fd.append("from_name", "SAT Tutor Feedback");
+              fd.append("topic", selectedType);
+              fd.append("rating", selectedRating + " / 5");
+              fd.append("name", nameVal);
+              fd.append("email", emailVal || "no-reply@sattutor.az");
+              fd.append("message", messageVal);
+
+              resp = await fetch("https://api.web3forms.com/submit", {
+                method: "POST",
+                headers: { "Accept": "application/json" },
+                body: fd,
+                signal: controller ? controller.signal : undefined
+              });
+              data = await resp.json().catch(() => ({}));
+            } else {
+              // FormData avoids CORS preflight and raw @ avoids %40 routing stalls on FormSubmit
+              const fd = new FormData();
+              fd.append("_subject", subjectLine);
+              fd.append("_captcha", "false");
+              fd.append("_template", "table");
+              fd.append("topic", selectedType);
+              fd.append("rating", selectedRating + " / 5");
+              fd.append("name", nameVal);
+              fd.append("email", emailVal || "Not provided");
+              fd.append("message", messageVal);
+              if (emailVal && emailVal.toLowerCase() !== FEEDBACK_RECIPIENT.toLowerCase()) {
+                fd.append("_replyto", emailVal);
+              }
+
+              resp = await fetch("https://formsubmit.co/ajax/" + FEEDBACK_RECIPIENT, {
+                method: "POST",
+                headers: { "Accept": "application/json" },
+                body: fd,
+                signal: controller ? controller.signal : undefined
+              });
+              data = await resp.json().catch(() => ({}));
+            }
+
             const isOk = resp.ok && (data.success === "true" || data.success === true);
 
             if (isOk) {
@@ -648,21 +679,26 @@
                 if (charEl) charEl.textContent = "0 / 1000";
               }
             } else if (data && typeof data.message === "string" && /activat/i.test(data.message)) {
-              showStatus("info", "Activation email sent! Please check Gmail (including Spam) and click Activate Form once.");
+              showStatus("info", "Activation email sent! Check Gmail (including Spam) and click Activate Form once.");
             } else {
               throw new Error((data && data.message) || "Delivery failed");
             }
           } catch (err) {
+            const isTimeout = err && err.name === "AbortError";
             const mailSubject = encodeURIComponent("[SAT Tutor " + selectedType + "] " + selectedRating + "/5");
             const mailBody = encodeURIComponent(
               "Topic: " + selectedType + "\nRating: " + selectedRating + "/5\nName: " + nameVal +
               (emailVal ? "\nEmail: " + emailVal : "") + "\n\n" + messageVal
             );
+            const prefix = isTimeout
+              ? "Server took too long to respond. "
+              : "Could not send automatically. ";
             showStatus(
               "info",
-              'Could not send automatically. <a href="mailto:info@sattutor.az?subject=' + mailSubject + '&body=' + mailBody + '" class="fb-mailto-link">Send via email app</a>.'
+              prefix + '<a href="mailto:' + FEEDBACK_RECIPIENT + '?subject=' + mailSubject + '&body=' + mailBody + '" class="fb-mailto-link">Send via email app</a>.'
             );
           } finally {
+            clearTimeout(timeoutId);
             if (submitBtn) {
               submitBtn.disabled = false;
               submitBtn.textContent = "Send Feedback";
