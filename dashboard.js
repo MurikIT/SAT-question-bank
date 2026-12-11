@@ -42,6 +42,8 @@
 
     if (resolvedTab === "qbank") {
       renderQuestionBankUI();
+    } else if (resolvedTab === "profile") {
+      renderProfileUI();
     }
   }
 
@@ -54,17 +56,18 @@
       btn.addEventListener("click", () => switchTab(btn.dataset.gotoTab, true));
     });
 
-    // Приоритет 1: параметр ?tab=qbank / ?tab=modules / ?tab=vocab / ?tab=dashboard в URL
-    let initialTab = null;
+    // Приоритет 1: параметр ?tab=dashboard / ?tab=profile / ?tab=qbank / ?tab=modules / ?tab=vocab в URL
+    let urlTab = null;
     try {
       const params = new URLSearchParams(window.location.search);
-      const urlTab = (params.get("tab") || "").trim().toLowerCase();
-      if (urlTab && document.getElementById(`tab-${urlTab}`)) {
-        initialTab = urlTab;
+      const rawTab = (params.get("tab") || "").trim().toLowerCase();
+      if (rawTab && document.getElementById(`tab-${rawTab}`)) {
+        urlTab = rawTab;
       }
     } catch (e) {}
 
-    // Приоритет 2: последняя открытая вкладка из localStorage
+    // Приоритет 2: последняя открытая вкладка из localStorage (только если ?tab= не передан)
+    let initialTab = urlTab;
     if (!initialTab) {
       try {
         const stored = localStorage.getItem(ACTIVE_TAB_KEY);
@@ -74,8 +77,30 @@
       } catch (e) {}
     }
 
-    switchTab(initialTab || "dashboard", Boolean(initialTab));
+    // Всегда сохраняем выбранную вкладку (в т.ч. ?tab=dashboard перезаписывает старую вкладку)
+    switchTab(initialTab || "dashboard", true);
     window.switchAppTab = switchTab;
+
+    // Если браузер восстановил страницу из bfcache, проверяем ?tab= повторно
+    window.addEventListener("pageshow", () => {
+      try {
+        const p = new URLSearchParams(window.location.search);
+        const t = (p.get("tab") || "").trim().toLowerCase();
+        if (t && document.getElementById(`tab-${t}`)) {
+          switchTab(t, true);
+        }
+      } catch (e) {}
+    });
+  }
+
+  function cleanUrlTabParam() {
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("tab")) {
+        url.searchParams.delete("tab");
+        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      }
+    } catch (e) {}
   }
 
   /* ---------- Переход на главную страницу по клику на логотип SAT Tutor ---------- */
@@ -672,6 +697,7 @@
     qbank: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>',
     modules: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
     vocab: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+    profile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
     moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
     sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>'
   };
@@ -684,6 +710,7 @@
     if (tab === "qbank" || label.includes("question bank")) return "qbank";
     if (tab === "modules" || label.includes("module") || label.includes("practice")) return "modules";
     if (tab === "vocab" || label.includes("vocab")) return "vocab";
+    if (tab === "profile" || label.includes("profile")) return "profile";
     return null;
   }
 
@@ -722,6 +749,10 @@
       testBtn.classList.add("is-svg-theme-btn");
       testBtn.title = isDark ? "Switch to Light Mode" : "Switch to Dark Mode";
     }
+    const profThemeBtn = document.getElementById("profile-theme-btn");
+    if (profThemeBtn) {
+      profThemeBtn.textContent = isDark ? "Switch to Light Mode" : "Switch to Dark Mode";
+    }
   }
 
   function initThemeToggle() {
@@ -746,6 +777,330 @@
     if (testBtn) testBtn.addEventListener("click", toggle);
   }
 
+
+  /* ---------- Профиль пользователя (цели SAT, аватар, живая статистика) ---------- */
+  const PROFILE_STORAGE_KEY = "sat_profile_v1";
+  const DEFAULT_PROFILE = {
+    displayName: "",
+    targetScore: 1500,
+    examDate: "",
+    dailyGoalMinutes: 30,
+    avatarColor: "#2563eb"
+  };
+
+  function loadProfileData() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "null");
+      if (saved && typeof saved === "object") {
+        return { ...DEFAULT_PROFILE, ...saved };
+      }
+    } catch (e) {}
+    return { ...DEFAULT_PROFILE };
+  }
+
+  function saveProfileData(profile) {
+    try {
+      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+    } catch (e) {}
+  }
+
+  function getActiveUserEmail() {
+    const pill = document.querySelector("#auth-widget .auth-user-pill");
+    if (pill) {
+      const txt = (pill.textContent || "").replace(/\s+/g, " ").trim();
+      if (txt) return txt;
+    }
+    try {
+      const cached = JSON.parse(localStorage.getItem("sat_auth_user_v1") || "null");
+      if (cached && cached.email) return String(cached.email).trim();
+    } catch (e) {}
+    return "";
+  }
+
+  function getInitials(name, email) {
+    const src = (name || "").trim();
+    if (src) {
+      const parts = src.split(/\s+/).filter(Boolean);
+      if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+      return src.slice(0, 2).toUpperCase();
+    }
+    if (email) return email[0].toUpperCase();
+    return "ST";
+  }
+
+  function computeCountdownText(dateStr) {
+    if (!dateStr) return "Set exam date";
+    const target = new Date(dateStr + "T00:00:00");
+    if (Number.isNaN(target.getTime())) return "Set exam date";
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diff = Math.round((target - today) / (1000 * 60 * 60 * 24));
+    if (diff > 1) return `${diff} days until SAT`;
+    if (diff === 1) return "1 day until SAT";
+    if (diff === 0) return "Test day today!";
+    return "Exam date passed";
+  }
+
+  function renderProfileUI() {
+    const profile = loadProfileData();
+    const email = getActiveUserEmail();
+    const isSignedIn = Boolean(email);
+
+    const avatarEl = document.getElementById("profile-avatar");
+    const nameHeading = document.getElementById("profile-display-name");
+    const emailLabel = document.getElementById("profile-email-label");
+    const syncBadge = document.getElementById("profile-sync-badge");
+    const syncText = document.getElementById("profile-sync-text");
+    const authActionBtn = document.getElementById("profile-auth-action-btn");
+
+    const fallbackName = email ? email.split("@")[0] : "SAT Student";
+    const shownName = (profile.displayName || "").trim() || fallbackName;
+
+    if (avatarEl) {
+      avatarEl.textContent = getInitials(profile.displayName, email);
+      avatarEl.style.background = profile.avatarColor || DEFAULT_PROFILE.avatarColor;
+    }
+    if (nameHeading) nameHeading.textContent = shownName;
+    if (emailLabel) {
+      emailLabel.textContent = isSignedIn
+        ? email
+        : "Guest Mode — sign in to sync your progress across devices";
+    }
+    if (syncBadge) syncBadge.classList.toggle("is-synced", isSignedIn);
+    if (syncText) syncText.textContent = isSignedIn ? "Cloud Sync Active" : "Local Only";
+
+    if (authActionBtn) {
+      authActionBtn.textContent = isSignedIn ? "Sign Out" : "Sign In / Sync";
+      authActionBtn.className = isSignedIn ? "secondary-btn" : "primary-btn";
+      authActionBtn.dataset.profileAuthMode = isSignedIn ? "logout" : "login";
+    }
+
+    // Form fields
+    const nameInput = document.getElementById("profile-name-input");
+    const scoreRange = document.getElementById("profile-target-score");
+    const scoreVal = document.getElementById("profile-target-score-val");
+    const dateInput = document.getElementById("profile-exam-date");
+    const countdownEl = document.getElementById("profile-countdown-badge");
+
+    if (nameInput && document.activeElement !== nameInput) {
+      nameInput.value = profile.displayName || "";
+    }
+    const targetScore = Math.min(1600, Math.max(800, Number(profile.targetScore) || 1500));
+    if (scoreRange) scoreRange.value = String(targetScore);
+    if (scoreVal) scoreVal.textContent = String(targetScore);
+    document.querySelectorAll("#profile-score-chips .profile-chip-btn").forEach(btn => {
+      btn.classList.toggle("active", Number(btn.dataset.score) === targetScore);
+    });
+
+    if (dateInput && document.activeElement !== dateInput) {
+      dateInput.value = profile.examDate || "";
+    }
+    if (countdownEl) {
+      countdownEl.textContent = computeCountdownText(profile.examDate);
+    }
+
+    const goalMins = Number(profile.dailyGoalMinutes) || 30;
+    document.querySelectorAll("#profile-daily-chips .profile-chip-btn").forEach(btn => {
+      btn.classList.toggle("active", Number(btn.dataset.mins) === goalMins);
+    });
+
+    document.querySelectorAll("#profile-color-swatches .profile-swatch").forEach(sw => {
+      sw.classList.toggle("active", sw.dataset.color === (profile.avatarColor || DEFAULT_PROFILE.avatarColor));
+    });
+
+    // Live study goal & stats
+    const meta = loadStudyMeta();
+    const todayMins = Math.floor((meta.todaySeconds || 0) / 60);
+    const goalPct = Math.min(100, Math.round((todayMins / Math.max(1, goalMins)) * 100));
+
+    const elGoalPct = document.getElementById("profile-goal-pct");
+    const elGoalText = document.getElementById("profile-goal-progress-text");
+    const elGoalFill = document.getElementById("profile-goal-fill");
+    const elStreak = document.getElementById("profile-streak-val");
+    const elTotalTime = document.getElementById("profile-stat-time");
+
+    if (elGoalPct) elGoalPct.textContent = `${goalPct}%`;
+    if (elGoalText) elGoalText.textContent = `${todayMins} min / ${goalMins} min today`;
+    if (elGoalFill) elGoalFill.style.width = `${goalPct}%`;
+    if (elStreak) elStreak.textContent = `${meta.streak || 1} ${(meta.streak || 1) === 1 ? "day" : "days"} streak`;
+    if (elTotalTime) elTotalTime.textContent = formatMinutes(meta.totalSeconds || 0);
+
+    // Questions solved & accuracy
+    const elSolved = document.getElementById("profile-stat-solved");
+    const elAcc = document.getElementById("profile-stat-acc");
+    if (typeof window.getQuestionBankStats === "function") {
+      const stats = window.getQuestionBankStats();
+      const totalSolved = (stats.rwSolved || 0) + (stats.mathSolved || 0);
+      if (elSolved) elSolved.textContent = totalSolved.toLocaleString();
+
+      const domains = Object.values(stats.domains || {});
+      let weightedSum = 0;
+      let weightedCount = 0;
+      domains.forEach(d => {
+        if (d.acc !== null && d.solved > 0) {
+          weightedSum += d.acc * d.solved;
+          weightedCount += d.solved;
+        }
+      });
+      if (elAcc) {
+        elAcc.textContent = weightedCount > 0 ? `${Math.round(weightedSum / weightedCount)}%` : "—";
+      }
+    }
+
+    // Vocab mastered
+    const elVocab = document.getElementById("profile-stat-vocab");
+    if (elVocab) {
+      const domMastered = document.getElementById("vocab-stat-mastered");
+      if (domMastered && domMastered.textContent.trim()) {
+        elVocab.textContent = domMastered.textContent.trim();
+      }
+    }
+  }
+
+  function initProfile() {
+    const form = document.getElementById("profile-settings-form");
+    const nameInput = document.getElementById("profile-name-input");
+    const scoreRange = document.getElementById("profile-target-score");
+    const scoreVal = document.getElementById("profile-target-score-val");
+    const dateInput = document.getElementById("profile-exam-date");
+    const countdownEl = document.getElementById("profile-countdown-badge");
+    const saveStatus = document.getElementById("profile-save-status");
+    const resetBtn = document.getElementById("profile-reset-btn");
+    const authActionBtn = document.getElementById("profile-auth-action-btn");
+    const profThemeBtn = document.getElementById("profile-theme-btn");
+
+    let draft = loadProfileData();
+    let statusTimer = null;
+
+    function flashSaved(msg) {
+      if (!saveStatus) return;
+      saveStatus.textContent = msg;
+      saveStatus.classList.add("is-visible");
+      if (statusTimer) clearTimeout(statusTimer);
+      statusTimer = setTimeout(() => {
+        saveStatus.classList.remove("is-visible");
+      }, 2200);
+    }
+
+    if (scoreRange && scoreVal) {
+      scoreRange.addEventListener("input", () => {
+        draft.targetScore = Number(scoreRange.value) || 1500;
+        scoreVal.textContent = String(draft.targetScore);
+        document.querySelectorAll("#profile-score-chips .profile-chip-btn").forEach(btn => {
+          btn.classList.toggle("active", Number(btn.dataset.score) === draft.targetScore);
+        });
+      });
+    }
+
+    document.querySelectorAll("#profile-score-chips .profile-chip-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const val = Number(btn.dataset.score) || 1500;
+        draft.targetScore = val;
+        if (scoreRange) scoreRange.value = String(val);
+        if (scoreVal) scoreVal.textContent = String(val);
+        document.querySelectorAll("#profile-score-chips .profile-chip-btn").forEach(b => {
+          b.classList.toggle("active", b === btn);
+        });
+      });
+    });
+
+    document.querySelectorAll("#profile-daily-chips .profile-chip-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        draft.dailyGoalMinutes = Number(btn.dataset.mins) || 30;
+        document.querySelectorAll("#profile-daily-chips .profile-chip-btn").forEach(b => {
+          b.classList.toggle("active", b === btn);
+        });
+      });
+    });
+
+    document.querySelectorAll("#profile-color-swatches .profile-swatch").forEach(sw => {
+      sw.addEventListener("click", () => {
+        draft.avatarColor = sw.dataset.color || DEFAULT_PROFILE.avatarColor;
+        document.querySelectorAll("#profile-color-swatches .profile-swatch").forEach(s => {
+          s.classList.toggle("active", s === sw);
+        });
+        const avatarEl = document.getElementById("profile-avatar");
+        if (avatarEl) avatarEl.style.background = draft.avatarColor;
+      });
+    });
+
+    if (dateInput) {
+      dateInput.addEventListener("change", () => {
+        draft.examDate = dateInput.value || "";
+        if (countdownEl) countdownEl.textContent = computeCountdownText(draft.examDate);
+      });
+    }
+
+    if (form) {
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        draft.displayName = nameInput ? nameInput.value.trim() : "";
+        draft.targetScore = scoreRange ? Number(scoreRange.value) || 1500 : draft.targetScore;
+        draft.examDate = dateInput ? dateInput.value || "" : draft.examDate;
+        saveProfileData(draft);
+        renderProfileUI();
+        flashSaved("Profile saved ✓");
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener("click", () => {
+        draft = { ...DEFAULT_PROFILE };
+        saveProfileData(draft);
+        renderProfileUI();
+        flashSaved("Reset to defaults");
+      });
+    }
+
+    if (authActionBtn) {
+      authActionBtn.addEventListener("click", () => {
+        const mode = authActionBtn.dataset.profileAuthMode;
+        if (mode === "logout") {
+          try { localStorage.removeItem("sat_auth_user_v1"); } catch (e) {}
+          const outBtn =
+            document.querySelector("#auth-widget #auth-logout-btn") ||
+            Array.from(document.querySelectorAll("#auth-widget button")).find(b =>
+              /sign\s*out|log\s*out/i.test(b.textContent || "")
+            );
+          if (outBtn) {
+            outBtn.click();
+            setTimeout(renderProfileUI, 350);
+          }
+        } else {
+          if (typeof window.openAuthModal === "function") {
+            window.openAuthModal("login");
+          } else {
+            const inBtn = document.querySelector("#auth-widget #auth-open-btn");
+            if (inBtn) inBtn.click();
+          }
+        }
+      });
+    }
+
+    if (profThemeBtn) {
+      profThemeBtn.addEventListener("click", () => {
+        const sideTheme = document.getElementById("theme-toggle-btn");
+        if (sideTheme) sideTheme.click();
+      });
+    }
+
+    // Clicking Gmail pill inside app.html sidebar opens Profile tab
+    document.addEventListener("click", e => {
+      const pill = e.target && e.target.closest ? e.target.closest("#auth-widget .auth-user-pill, #auth-cached-slot .auth-user-pill") : null;
+      if (pill) {
+        switchTab("profile", true);
+      }
+    });
+
+    window.addEventListener("sat:bank-updated", renderProfileUI);
+    window.addEventListener("sat:vocab-loaded", renderProfileUI);
+    window.addEventListener("sat:history-updated", renderProfileUI);
+    window.addEventListener("sat:auth-changed", renderProfileUI);
+
+    renderProfileUI();
+    setTimeout(renderProfileUI, 800);
+  }
+
   window.addEventListener("DOMContentLoaded", () => {
     initSidebarSvgIcons();
     initThemeToggle();
@@ -756,7 +1111,9 @@
     stripActionButtonArrows();
     initQuestionBankEnhancements();
     initSidebarHomeLink();
+    initProfile();
     initUrlAuthAction();
     initUrlVocabMode();
+    cleanUrlTabParam();
   });
 })();

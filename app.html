@@ -69,6 +69,10 @@
           <span class="nav-icon">📖</span>
           <span>Vocabulary</span>
         </button>
+        <button type="button" class="nav-tab-btn" data-tab="profile">
+          <span class="nav-icon">👤</span>
+          <span>Profile</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -107,7 +111,10 @@
           if (email) {
             window.__satAuthCacheHit = true;
             var pill = document.createElement("div");
-            pill.className = "auth-user-pill";
+            pill.className = "auth-user-pill is-profile-trigger";
+            pill.title = "Open Profile";
+            pill.setAttribute("role", "button");
+            pill.setAttribute("tabindex", "0");
             var dot = document.createElement("span");
             dot.className = "auth-sync-dot";
             var text = document.createElement("span");
@@ -799,6 +806,178 @@
             <div id="blitz-feedback" class="blitz-feedback hidden"></div>
           </div>
           <div id="blitz-gameover" class="game-result-card hidden"></div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 5: PROFILE -->
+      <section id="tab-profile" class="tab-panel hidden">
+        <header class="page-header">
+          <div>
+            <h1>Profile</h1>
+            <p>Manage your study goals, track your overall progress, and personalize your workspace.</p>
+          </div>
+          <button type="button" class="secondary-btn" data-goto-tab="dashboard">Back to Dashboard</button>
+        </header>
+
+        <!-- Шапка профиля -->
+        <div class="profile-hero-card">
+          <div class="profile-hero-left">
+            <div id="profile-avatar" class="profile-avatar" aria-hidden="true">S</div>
+            <div class="profile-identity">
+              <div class="profile-name-row">
+                <h2 id="profile-display-name">SAT Student</h2>
+                <span id="profile-sync-badge" class="profile-sync-badge">
+                  <span class="profile-sync-dot"></span>
+                  <span id="profile-sync-text">Guest Mode</span>
+                </span>
+              </div>
+              <p id="profile-email-label" class="profile-email-label">Sign in to sync your progress across devices</p>
+            </div>
+          </div>
+          <div class="profile-hero-actions">
+            <button type="button" id="profile-auth-action-btn" class="primary-btn">Sign In / Sync</button>
+          </div>
+        </div>
+
+        <div class="profile-grid">
+          <!-- Левая колонка: Настройки профиля и цели SAT -->
+          <div class="dash-card profile-card">
+            <div class="dash-card-head">
+              <h3>SAT Goals &amp; Details</h3>
+              <span id="profile-countdown-badge" class="dash-tag">Set exam date</span>
+            </div>
+
+            <form id="profile-settings-form" class="profile-form">
+              <label class="profile-field">
+                <span class="profile-field-label">Display Name</span>
+                <input
+                  type="text"
+                  id="profile-name-input"
+                  maxlength="40"
+                  placeholder="Enter your name (e.g. Murad)"
+                  autocomplete="name"
+                />
+              </label>
+
+              <div class="profile-field">
+                <div class="profile-field-top">
+                  <span class="profile-field-label">Target SAT Score</span>
+                  <strong id="profile-target-score-val" class="profile-score-readout">1500</strong>
+                </div>
+                <input
+                  type="range"
+                  id="profile-target-score"
+                  min="800"
+                  max="1600"
+                  step="10"
+                  value="1500"
+                />
+                <div class="profile-quick-chips" id="profile-score-chips">
+                  <button type="button" class="profile-chip-btn" data-score="1300">1300</button>
+                  <button type="button" class="profile-chip-btn" data-score="1400">1400</button>
+                  <button type="button" class="profile-chip-btn active" data-score="1500">1500</button>
+                  <button type="button" class="profile-chip-btn" data-score="1550">1550+</button>
+                </div>
+              </div>
+
+              <div class="profile-two-col">
+                <label class="profile-field">
+                  <span class="profile-field-label">Target SAT Date</span>
+                  <input type="date" id="profile-exam-date" />
+                </label>
+
+                <div class="profile-field">
+                  <span class="profile-field-label">Daily Study Goal</span>
+                  <div class="profile-quick-chips" id="profile-daily-chips">
+                    <button type="button" class="profile-chip-btn" data-mins="15">15m</button>
+                    <button type="button" class="profile-chip-btn active" data-mins="30">30m</button>
+                    <button type="button" class="profile-chip-btn" data-mins="45">45m</button>
+                    <button type="button" class="profile-chip-btn" data-mins="60">60m</button>
+                    <button type="button" class="profile-chip-btn" data-mins="90">90m</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="profile-field">
+                <span class="profile-field-label">Avatar Color</span>
+                <div class="profile-swatches" id="profile-color-swatches" role="radiogroup" aria-label="Avatar color">
+                  <button type="button" class="profile-swatch active" data-color="#2563eb" style="background:#2563eb;" aria-label="Blue"></button>
+                  <button type="button" class="profile-swatch" data-color="#4f46e5" style="background:#4f46e5;" aria-label="Indigo"></button>
+                  <button type="button" class="profile-swatch" data-color="#059669" style="background:#059669;" aria-label="Emerald"></button>
+                  <button type="button" class="profile-swatch" data-color="#7c3aed" style="background:#7c3aed;" aria-label="Violet"></button>
+                  <button type="button" class="profile-swatch" data-color="#d97706" style="background:#d97706;" aria-label="Amber"></button>
+                </div>
+              </div>
+
+              <div class="profile-form-footer">
+                <div class="profile-form-btns">
+                  <button type="submit" class="primary-btn">Save Profile</button>
+                  <button type="button" id="profile-reset-btn" class="secondary-btn">Reset</button>
+                </div>
+                <span id="profile-save-status" class="profile-save-status" aria-live="polite"></span>
+              </div>
+            </form>
+          </div>
+
+          <!-- Правая колонка: Обзор прогресса и настройки -->
+          <div class="profile-right-col">
+            <div class="dash-card profile-card">
+              <div class="dash-card-head">
+                <h3>Today's Study Goal</h3>
+                <span id="profile-goal-pct" class="dash-tag">0%</span>
+              </div>
+              <div class="profile-goal-wrap">
+                <div class="profile-goal-meta">
+                  <span id="profile-goal-progress-text">0 min / 30 min today</span>
+                  <strong id="profile-streak-val">1 day streak</strong>
+                </div>
+                <div class="vocab-mastery-track">
+                  <div id="profile-goal-fill" class="vocab-mastery-fill" style="width: 0%;"></div>
+                </div>
+              </div>
+
+              <div class="profile-stats-grid">
+                <div class="activity-box">
+                  <span class="activity-val" id="profile-stat-solved">0</span>
+                  <span class="activity-lbl">Questions Solved</span>
+                </div>
+                <div class="activity-box">
+                  <span class="activity-val" id="profile-stat-acc">—</span>
+                  <span class="activity-lbl">Accuracy</span>
+                </div>
+                <div class="activity-box">
+                  <span class="activity-val" id="profile-stat-vocab">0</span>
+                  <span class="activity-lbl">Vocab Mastered</span>
+                </div>
+                <div class="activity-box">
+                  <span class="activity-val" id="profile-stat-time">0 min</span>
+                  <span class="activity-lbl">Total Study Time</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="dash-card profile-card">
+              <div class="dash-card-head">
+                <h3>Workspace &amp; Support</h3>
+              </div>
+              <div class="profile-pref-list">
+                <div class="profile-pref-row">
+                  <div>
+                    <div class="profile-pref-title">Appearance</div>
+                    <div class="profile-pref-sub">Switch between Light and Dark theme</div>
+                  </div>
+                  <button type="button" id="profile-theme-btn" class="secondary-btn">Dark Mode</button>
+                </div>
+                <div class="profile-pref-row">
+                  <div>
+                    <div class="profile-pref-title">FAQ &amp; Feedback</div>
+                    <div class="profile-pref-sub">Read answers or send a review / feature idea</div>
+                  </div>
+                  <a href="/faq/#feedback" class="secondary-btn profile-link-btn">Open FAQ</a>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

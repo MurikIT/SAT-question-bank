@@ -662,3 +662,22 @@ body.dark-theme #auth-cached-slot.is-mobile-bar .auth-btn.secondary {
   border-color: #334155;
   color: #e2e8f0;
 }
+
+/* Кликабельная плашка Gmail в сайдбаре -> открывает Profile */
+#auth-widget .auth-user-pill,
+#auth-cached-slot .auth-user-pill {
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+#auth-widget .auth-user-pill:hover,
+#auth-cached-slot .auth-user-pill:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+body.dark-theme #auth-widget .auth-user-pill:hover,
+body.dark-theme #auth-cached-slot .auth-user-pill:hover {
+  border-color: #3b82f6;
+  background: #172554;
+}

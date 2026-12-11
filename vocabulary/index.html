@@ -53,6 +53,13 @@
           window.__satCachedUserEmail = String(satAuthObj.email);
         }
       }
+      var satProfRaw = localStorage.getItem("sat_profile_v1");
+      if (satProfRaw) {
+        var satProfObj = JSON.parse(satProfRaw);
+        if (satProfObj && typeof satProfObj === "object") {
+          window.__satCachedProfile = satProfObj;
+        }
+      }
     } catch (e) {}
   </script>
 
@@ -70,17 +77,18 @@
         <a href="/question-bank/" class="site-link">Question Bank</a>
         <a href="/practice-tests/" class="site-link">Practice Tests</a>
         <a href="/vocabulary/" class="site-link active">Vocabulary</a>
+        <a href="/faq/" class="site-link">FAQ</a>
       </nav>
 
       <div class="site-actions">
         <button type="button" class="theme-btn" id="landing-theme-btn" aria-label="Toggle dark mode" title="Toggle theme"></button>
         <a href="/app.html?auth=login" class="btn btn-sm btn-secondary auth-guest-only">Sign In</a>
         <a href="/app.html?auth=register" class="btn btn-sm btn-primary auth-guest-only">Sign Up</a>
-        <a href="/app.html" class="nav-user-pill auth-user-only" title="Open Dashboard">
-          <span class="nav-sync-dot" aria-hidden="true"></span>
-          <span class="nav-user-email js-user-email">Signed in</span>
+        <a href="/app.html?tab=profile" class="nav-user-pill auth-user-only" title="Open Profile">
+          <span class="nav-avatar-badge js-nav-avatar" aria-hidden="true">S</span>
+          <span class="nav-user-email js-user-email">Profile</span>
         </a>
-        <a href="/app.html" class="btn btn-sm btn-primary auth-user-only">Open Dashboard</a>
+        <a href="/app.html?tab=dashboard" class="btn btn-sm btn-primary auth-user-only">Open Dashboard</a>
       </div>
     </div>
   </header>
@@ -168,8 +176,9 @@
           <ul>
             <li class="auth-guest-only"><a href="/app.html?auth=login">Sign In</a></li>
             <li class="auth-guest-only"><a href="/app.html?auth=register">Create Account</a></li>
-            <li class="auth-user-only"><a href="/app.html">Open Dashboard</a></li>
-            <li><a href="/#faq">FAQ</a></li>
+            <li class="auth-user-only"><a href="/app.html?tab=dashboard">Open Dashboard</a></li>
+            <li class="auth-user-only"><a href="/app.html?tab=profile">Profile</a></li>
+            <li><a href="/faq/">FAQ &amp; Feedback</a></li>
           </ul>
         </div>
 
@@ -237,8 +246,29 @@
         const clean = (email || "").trim();
         if (clean) {
           document.body.classList.add("is-signed-in");
+          let displayLabel = clean;
+          let accent = "";
+          try {
+            const prof = window.__satCachedProfile || JSON.parse(localStorage.getItem("sat_profile_v1") || "null");
+            if (prof && typeof prof === "object") {
+              if (prof.displayName && String(prof.displayName).trim()) {
+                displayLabel = String(prof.displayName).trim();
+              }
+              if (prof.avatarColor && /^#[0-9a-f]{6}$/i.test(prof.avatarColor)) {
+                accent = prof.avatarColor;
+              }
+            }
+          } catch (e) {}
+          const initial = (displayLabel[0] || clean[0] || "S").toUpperCase();
           document.querySelectorAll(".js-user-email").forEach(el => {
-            el.textContent = clean;
+            el.textContent = displayLabel;
+          });
+          document.querySelectorAll(".js-nav-avatar").forEach(el => {
+            el.textContent = initial;
+            if (accent) el.style.background = accent;
+          });
+          document.querySelectorAll(".nav-user-pill").forEach(el => {
+            el.title = "Open Profile (" + clean + ")";
           });
         } else {
           document.body.classList.remove("is-signed-in");
@@ -287,7 +317,12 @@
       }
 
       window.addEventListener("storage", e => {
-        if (e.key !== "sat_auth_user_v1") return;
+        if (e.key !== "sat_auth_user_v1" && e.key !== "sat_profile_v1") return;
+        if (e.key === "sat_profile_v1") {
+          try { window.__satCachedProfile = e.newValue ? JSON.parse(e.newValue) : null; } catch (err) { window.__satCachedProfile = null; }
+          try { const cur = JSON.parse(localStorage.getItem("sat_auth_user_v1") || "null"); applySignedInState(cur && cur.email ? cur.email : ""); } catch (err) {}
+          return;
+        }
         try {
           const parsed = e.newValue ? JSON.parse(e.newValue) : null;
           applySignedInState(parsed && parsed.email ? parsed.email : "");

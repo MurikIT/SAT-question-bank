@@ -254,6 +254,9 @@
 
     if (isLoggedIn) {
       const emailText = pill ? (pill.textContent || "").replace(/\s+/g, " ").trim() : "";
+      if (pill && pill.title !== "Open Profile") {
+        pill.title = "Open Profile";
+      }
       if (emailText) {
         writeAuthCache(emailText);
       }
@@ -264,6 +267,10 @@
       }
       removeCachedSlot();
       setClass(widget, "auth-widget-hydrating", false);
+      if (window.__satLastAuthState !== "in:" + emailText) {
+        window.__satLastAuthState = "in:" + emailText;
+        window.dispatchEvent(new CustomEvent("sat:auth-changed", { detail: { email: emailText } }));
+      }
       flushPendingAuthAction(widget, true);
       return;
     }
@@ -287,6 +294,10 @@
 
     removeCachedSlot();
     setClass(widget, "auth-widget-hydrating", false);
+    if (window.__satLastAuthState !== "out") {
+      window.__satLastAuthState = "out";
+      window.dispatchEvent(new CustomEvent("sat:auth-changed", { detail: { email: "" } }));
+    }
     flushPendingAuthAction(widget, false);
   }
 
