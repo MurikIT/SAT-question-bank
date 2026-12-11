@@ -839,6 +839,45 @@
           </div>
         </div>
 
+        <!-- Живой таймер обратного отсчёта до SAT в реальном времени -->
+        <div id="profile-countdown-card" class="profile-countdown-card">
+          <div class="profile-countdown-info">
+            <div class="profile-countdown-eyebrow">
+              <span class="profile-live-dot" aria-hidden="true"></span>
+              <span>Live SAT Exam Countdown</span>
+            </div>
+            <div id="profile-countdown-meta" class="profile-countdown-meta">
+              Set your Target SAT Date below to start the live timer
+            </div>
+            <div class="profile-countdown-tags">
+              <span id="profile-countdown-target-pill" class="profile-cd-pill">Target: 1500</span>
+              <span id="profile-countdown-date-pill" class="profile-cd-pill is-muted">No date set</span>
+            </div>
+          </div>
+
+          <div id="profile-countdown-timer" class="profile-countdown-timer" aria-live="off">
+            <div class="profile-cd-box">
+              <span id="profile-cd-days" class="profile-cd-num">00</span>
+              <span class="profile-cd-lbl">Days</span>
+            </div>
+            <span class="profile-cd-sep" aria-hidden="true">:</span>
+            <div class="profile-cd-box">
+              <span id="profile-cd-hours" class="profile-cd-num">00</span>
+              <span class="profile-cd-lbl">Hours</span>
+            </div>
+            <span class="profile-cd-sep" aria-hidden="true">:</span>
+            <div class="profile-cd-box">
+              <span id="profile-cd-mins" class="profile-cd-num">00</span>
+              <span class="profile-cd-lbl">Min</span>
+            </div>
+            <span class="profile-cd-sep" aria-hidden="true">:</span>
+            <div class="profile-cd-box">
+              <span id="profile-cd-secs" class="profile-cd-num">00</span>
+              <span class="profile-cd-lbl">Sec</span>
+            </div>
+          </div>
+        </div>
+
         <div class="profile-grid">
           <!-- Левая колонка: Настройки профиля и цели SAT -->
           <div class="dash-card profile-card">

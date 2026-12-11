@@ -35,13 +35,19 @@ let authReady = false;
 let isRestoring = false;
 
 // Оптимизация лимитов Firestore (до 1000+ активных пользователей в день на бесплатном тарифе):
+// — Сохранение Профиля и Study Plan синхронизируется быстро (~1.2 сек) для мгновенного переноса между устройствами
+// — Ответы и словарь объединяются в 1 запись с задержкой 15 секунд
 // — Частые тики таймера (sat_study_meta_v1) синхронизируются раз в 3 минуты или при уходе со страницы
-// — Важные изменения (ответы, словарь, план) объединяются в 1 запись с задержкой 15 секунд
 // — Одинаковые данные повторно в облако не отправляются
-const IMPORTANT_SYNC_DELAY_MS = 15000;   // 15 сек для прогресса тестов / словаря / плана
+const FAST_SYNC_DELAY_MS = 1200;         // 1.2 сек для Profile и Study Plan
+const IMPORTANT_SYNC_DELAY_MS = 15000;   // 15 сек для прогресса тестов / словаря
 const LAZY_SYNC_DELAY_MS = 180000;       // 3 мин для счётчика времени
+const FAST_SYNC_KEYS = new Set(["sat_profile_v1", "sat_custom_study_plan_v1"]);
 const LOW_PRIORITY_KEYS = new Set(["sat_study_meta_v1"]);
+const LOCAL_ONLY_KEYS = new Set(["sat_auth_user_v1", "sat_active_tab_v1"]);
+const AUTH_UI_CACHE_KEY = "sat_auth_user_v1";
 
+let fastSyncTimer = null;
 let importantSyncTimer = null;
 let lazySyncTimer = null;
 let hasPendingChanges = false;
@@ -56,10 +62,26 @@ const originalSetItem = localStorage.setItem.bind(localStorage);
 const originalRemoveItem = localStorage.removeItem.bind(localStorage);
 const originalClear = localStorage.clear.bind(localStorage);
 
-// Ключи, которые не относятся к прогрессу (служебные Firebase и тема оформления)
+// Ключи, которые сохраняются даже после выхода из аккаунта (служебные Firebase и тема)
 function isPreservedKey(key) {
   if (!key) return true;
   return key.startsWith("firebase:") || /theme/i.test(key);
+}
+
+// Ключи, которые не отправляются в Firestore и не перезаписываются из облака
+function isCloudExcludedKey(key) {
+  return isPreservedKey(key) || LOCAL_ONLY_KEYS.has(key);
+}
+
+function writeAuthUiCache(email) {
+  const clean = (email || "").trim();
+  if (!clean) {
+    originalRemoveItem(AUTH_UI_CACHE_KEY);
+    return;
+  }
+  try {
+    originalSetItem(AUTH_UI_CACHE_KEY, JSON.stringify({ email: clean, ts: Date.now() }));
+  } catch (e) {}
 }
 
 // --- 1. Сбор, очистка и восстановление localStorage ---
@@ -67,7 +89,7 @@ function collectLocalProgress() {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (key && !isPreservedKey(key)) {
+    if (key && !isCloudExcludedKey(key)) {
       data[key] = originalGetItem(key);
     }
   }
@@ -85,6 +107,10 @@ function serializeProgress(obj) {
 }
 
 function clearSyncTimers() {
+  if (fastSyncTimer) {
+    clearTimeout(fastSyncTimer);
+    fastSyncTimer = null;
+  }
   if (importantSyncTimer) {
     clearTimeout(importantSyncTimer);
     importantSyncTimer = null;
@@ -95,14 +121,14 @@ function clearSyncTimers() {
   }
 }
 
-function clearLocalProgress() {
+function clearLocalProgress(preserveAuthUiCache = false) {
   isRestoring = true;
   const keysToRemove = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (key && !isPreservedKey(key)) {
-      keysToRemove.push(key);
-    }
+    if (!key || isPreservedKey(key)) continue;
+    if (preserveAuthUiCache && key === AUTH_UI_CACHE_KEY) continue;
+    keysToRemove.push(key);
   }
   keysToRemove.forEach((k) => originalRemoveItem(k));
   guestMemory.clear();
@@ -119,7 +145,9 @@ function hasSavedUserProgress() {
     "sat_vocab_custom_v1",
     "sat_vocab_match_best_v1",
     "sat_vocab_blitz_best_v1",
-    "sat_daily_plan_v1"
+    "sat_daily_plan_v1",
+    "sat_custom_study_plan_v1",
+    "sat_profile_v1"
   ];
   return progressKeys.some((k) => originalGetItem(k) !== null);
 }
@@ -159,11 +187,21 @@ async function saveProgressToCloud(force = false) {
 
 function scheduleCloudSync(key = "") {
   if (!currentUser || isRestoring) return;
+  if (key && isCloudExcludedKey(key)) return;
   hasPendingChanges = true;
+
+  if (FAST_SYNC_KEYS.has(key)) {
+    if (fastSyncTimer) clearTimeout(fastSyncTimer);
+    fastSyncTimer = setTimeout(() => {
+      fastSyncTimer = null;
+      saveProgressToCloud();
+    }, FAST_SYNC_DELAY_MS);
+    return;
+  }
 
   if (LOW_PRIORITY_KEYS.has(key)) {
     // Для 10-секундного таймера не сбрасываем и не форсируем запись — копим до 3 минут
-    if (!lazySyncTimer && !importantSyncTimer) {
+    if (!lazySyncTimer && !importantSyncTimer && !fastSyncTimer) {
       lazySyncTimer = setTimeout(() => {
         lazySyncTimer = null;
         saveProgressToCloud();
@@ -172,13 +210,15 @@ function scheduleCloudSync(key = "") {
     return;
   }
 
-  // Для ответов, словаря и плана — объединяем быстрые клики в 1 запись через 15 сек
+  // Для ответов и словаря — объединяем быстрые клики в 1 запись через 15 сек
   if (importantSyncTimer) clearTimeout(importantSyncTimer);
   importantSyncTimer = setTimeout(() => {
     importantSyncTimer = null;
     saveProgressToCloud();
   }, IMPORTANT_SYNC_DELAY_MS);
 }
+
+window.syncCloudProgressNow = () => saveProgressToCloud(true);
 
 // Гарантированное сохранение при сворачивании вкладки / уходе со страницы
 document.addEventListener("visibilitychange", () => {
@@ -197,33 +237,33 @@ window.addEventListener("pagehide", () => {
 // — если пользователь вошёл в аккаунт: сохраняем в localStorage + умная синхронизация с облаком
 // — если пользователь не вошёл (гость): держим прогресс только в RAM до перезагрузки страницы
 localStorage.getItem = function (key) {
-  if (authReady && !currentUser && !isPreservedKey(key)) {
+  if (authReady && !currentUser && !isCloudExcludedKey(key)) {
     return guestMemory.has(key) ? guestMemory.get(key) : null;
   }
   return originalGetItem(key);
 };
 
 localStorage.setItem = function (key, value) {
-  if (authReady && !currentUser && !isPreservedKey(key)) {
+  if (authReady && !currentUser && !isCloudExcludedKey(key)) {
     guestMemory.set(key, String(value));
     return;
   }
   const prev = originalGetItem(key);
   const next = String(value);
   originalSetItem(key, next);
-  if (!isPreservedKey(key) && prev !== next) {
+  if (!isCloudExcludedKey(key) && prev !== next) {
     scheduleCloudSync(key);
   }
 };
 
 localStorage.removeItem = function (key) {
-  if (authReady && !currentUser && !isPreservedKey(key)) {
+  if (authReady && !currentUser && !isCloudExcludedKey(key)) {
     guestMemory.delete(key);
     return;
   }
   const hadKey = originalGetItem(key) !== null;
   originalRemoveItem(key);
-  if (!isPreservedKey(key) && hadKey) {
+  if (!isCloudExcludedKey(key) && hadKey) {
     scheduleCloudSync(key);
   }
 };
@@ -238,6 +278,7 @@ localStorage.clear = function () {
 };
 
 async function syncOnLogin(user) {
+  writeAuthUiCache(user.email);
   const alreadySynced = sessionStorage.getItem("sat_synced_uid") === user.uid;
 
   // Если в этой вкладке уже синхронизировались — не тратим лишнее чтение Firestore при перезагрузке
@@ -257,7 +298,7 @@ async function syncOnLogin(user) {
     const localKeys = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && !isPreservedKey(k)) localKeys.push(k);
+      if (k && !isCloudExcludedKey(k)) localKeys.push(k);
     }
     localKeys.forEach((k) => {
       if (!(k in cloudStorage)) {
@@ -267,13 +308,14 @@ async function syncOnLogin(user) {
     });
 
     for (const [key, val] of Object.entries(cloudStorage)) {
-      if (isPreservedKey(key)) continue;
+      if (isCloudExcludedKey(key)) continue;
       if (originalGetItem(key) !== val) {
         originalSetItem(key, val);
         changed = true;
       }
     }
     guestMemory.clear();
+    writeAuthUiCache(user.email);
     lastSyncedSnapshot = serializeProgress(collectLocalProgress());
     hasPendingChanges = false;
     isRestoring = false;
@@ -284,7 +326,8 @@ async function syncOnLogin(user) {
     }
   } else {
     // Новый аккаунт — начинаем с чистого прогресса и создаём запись в облаке
-    clearLocalProgress();
+    clearLocalProgress(true);
+    writeAuthUiCache(user.email);
     sessionStorage.setItem("sat_synced_uid", user.uid);
     await saveProgressToCloud(true);
   }
@@ -475,7 +518,7 @@ function renderAuthWidget(user) {
 
   if (user) {
     widget.innerHTML = `
-      <div class="auth-user-pill" title="Cloud sync active">
+      <div class="auth-user-pill" title="Open Profile">
         <span class="auth-sync-dot"></span>
         <span>${user.email}</span>
       </div>
@@ -486,7 +529,7 @@ function renderAuthWidget(user) {
       if (hasPendingChanges) {
         await saveProgressToCloud(true);
       }
-      clearLocalProgress();
+      clearLocalProgress(false);
       sessionStorage.removeItem("sat_synced_uid");
       await signOut(auth);
       window.location.reload();
@@ -506,14 +549,16 @@ document.addEventListener("DOMContentLoaded", () => {
   onAuthStateChanged(auth, async (user) => {
     currentUser = user;
     authReady = true;
+    writeAuthUiCache(user ? user.email : "");
     renderAuthWidget(user);
+    window.dispatchEvent(new CustomEvent("sat:auth-changed", { detail: { email: user ? user.email : "" } }));
 
     if (user) {
       await syncOnLogin(user);
     } else {
       sessionStorage.removeItem("sat_synced_uid");
       const hadProgress = hasSavedUserProgress();
-      clearLocalProgress();
+      clearLocalProgress(false);
       if (hadProgress) {
         window.location.reload();
       }

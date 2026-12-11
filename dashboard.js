@@ -828,17 +828,136 @@
     return "ST";
   }
 
+  let profileCountdownInterval = null;
+  let profileCountdownDateOverride = null;
+  let profileCountdownScoreOverride = null;
+
+  function parseSatExamTimestamp(dateStr) {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+    const parts = dateStr.split("-").map(Number);
+    // Официальное начало Digital SAT — 08:00 по локальному времени
+    const dt = new Date(parts[0], parts[1] - 1, parts[2], 8, 0, 0, 0);
+    return Number.isNaN(dt.getTime()) ? null : dt;
+  }
+
+  function formatSatDatePretty(dt) {
+    return dt.toLocaleDateString("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric"
+    });
+  }
+
+  function pad2(n) {
+    return String(Math.max(0, Math.floor(n))).padStart(2, "0");
+  }
+
   function computeCountdownText(dateStr) {
-    if (!dateStr) return "Set exam date";
-    const target = new Date(dateStr + "T00:00:00");
-    if (Number.isNaN(target.getTime())) return "Set exam date";
+    const target = parseSatExamTimestamp(dateStr);
+    if (!target) return "Set exam date";
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const diff = Math.round((target - today) / (1000 * 60 * 60 * 24));
+    const examDay = new Date(target.getFullYear(), target.getMonth(), target.getDate());
+    const diff = Math.round((examDay - today) / (1000 * 60 * 60 * 24));
     if (diff > 1) return `${diff} days until SAT`;
     if (diff === 1) return "1 day until SAT";
     if (diff === 0) return "Test day today!";
     return "Exam date passed";
+  }
+
+  function updateLiveExamCountdown(dateOverride, scoreOverride) {
+    if (dateOverride !== undefined) profileCountdownDateOverride = dateOverride;
+    if (scoreOverride !== undefined) profileCountdownScoreOverride = scoreOverride;
+
+    const card = document.getElementById("profile-countdown-card");
+    if (!card) return;
+
+    const profile = loadProfileData();
+    const dateStr = profileCountdownDateOverride !== null ? profileCountdownDateOverride : (profile.examDate || "");
+    const targetScore = profileCountdownScoreOverride !== null
+      ? profileCountdownScoreOverride
+      : (Number(profile.targetScore) || 1500);
+
+    const elDays = document.getElementById("profile-cd-days");
+    const elHours = document.getElementById("profile-cd-hours");
+    const elMins = document.getElementById("profile-cd-mins");
+    const elSecs = document.getElementById("profile-cd-secs");
+    const elMeta = document.getElementById("profile-countdown-meta");
+    const elTargetPill = document.getElementById("profile-countdown-target-pill");
+    const elDatePill = document.getElementById("profile-countdown-date-pill");
+    const elBadge = document.getElementById("profile-countdown-badge");
+
+    if (elTargetPill) elTargetPill.textContent = `Target: ${targetScore}`;
+    if (elBadge) elBadge.textContent = computeCountdownText(dateStr);
+
+    const targetDt = parseSatExamTimestamp(dateStr);
+    if (!targetDt) {
+      card.classList.add("is-empty");
+      card.classList.remove("is-passed", "is-today");
+      if (elMeta) elMeta.textContent = "Set your Target SAT Date below to start the live timer";
+      if (elDatePill) {
+        elDatePill.textContent = "No date set";
+        elDatePill.classList.add("is-muted");
+      }
+      if (elDays) elDays.textContent = "--";
+      if (elHours) elHours.textContent = "--";
+      if (elMins) elMins.textContent = "--";
+      if (elSecs) elSecs.textContent = "--";
+      return;
+    }
+
+    card.classList.remove("is-empty");
+    if (elDatePill) {
+      elDatePill.textContent = `${formatSatDatePretty(targetDt)} · 08:00`;
+      elDatePill.classList.remove("is-muted");
+    }
+
+    const diffMs = targetDt.getTime() - Date.now();
+    if (diffMs <= 0) {
+      const sameDay = new Date().toDateString() === targetDt.toDateString();
+      card.classList.toggle("is-today", sameDay);
+      card.classList.toggle("is-passed", !sameDay);
+      if (elMeta) {
+        elMeta.textContent = sameDay
+          ? "It's SAT test day — stay calm and crush it!"
+          : "This exam date has passed — pick your next Target SAT Date below";
+      }
+      if (elDays) elDays.textContent = "00";
+      if (elHours) elHours.textContent = "00";
+      if (elMins) elMins.textContent = "00";
+      if (elSecs) elSecs.textContent = "00";
+      return;
+    }
+
+    card.classList.remove("is-passed", "is-today");
+    const totalSec = Math.floor(diffMs / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+
+    if (elDays) elDays.textContent = days >= 100 ? String(days) : pad2(days);
+    if (elHours) elHours.textContent = pad2(hours);
+    if (elMins) elMins.textContent = pad2(mins);
+    if (elSecs) elSecs.textContent = pad2(secs);
+    if (elMeta) {
+      elMeta.textContent = days === 0
+        ? "Less than 24 hours left until your SAT exam"
+        : `Counting down to your SAT test morning`;
+    }
+  }
+
+  function startLiveExamCountdownTicker() {
+    updateLiveExamCountdown();
+    if (profileCountdownInterval) return;
+    profileCountdownInterval = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      const panel = document.getElementById("tab-profile");
+      if (panel && !panel.classList.contains("hidden")) {
+        updateLiveExamCountdown();
+      }
+    }, 1000);
   }
 
   function renderProfileUI() {
@@ -898,6 +1017,7 @@
     if (countdownEl) {
       countdownEl.textContent = computeCountdownText(profile.examDate);
     }
+    updateLiveExamCountdown(profile.examDate || "", targetScore);
 
     const goalMins = Number(profile.dailyGoalMinutes) || 30;
     document.querySelectorAll("#profile-daily-chips .profile-chip-btn").forEach(btn => {
@@ -989,6 +1109,7 @@
         document.querySelectorAll("#profile-score-chips .profile-chip-btn").forEach(btn => {
           btn.classList.toggle("active", Number(btn.dataset.score) === draft.targetScore);
         });
+        updateLiveExamCountdown(undefined, draft.targetScore);
       });
     }
 
@@ -1001,6 +1122,7 @@
         document.querySelectorAll("#profile-score-chips .profile-chip-btn").forEach(b => {
           b.classList.toggle("active", b === btn);
         });
+        updateLiveExamCountdown(undefined, val);
       });
     });
 
@@ -1025,10 +1147,13 @@
     });
 
     if (dateInput) {
-      dateInput.addEventListener("change", () => {
+      const onDatePick = () => {
         draft.examDate = dateInput.value || "";
         if (countdownEl) countdownEl.textContent = computeCountdownText(draft.examDate);
-      });
+        updateLiveExamCountdown(draft.examDate, undefined);
+      };
+      dateInput.addEventListener("change", onDatePick);
+      dateInput.addEventListener("input", onDatePick);
     }
 
     if (form) {
@@ -1038,8 +1163,12 @@
         draft.targetScore = scoreRange ? Number(scoreRange.value) || 1500 : draft.targetScore;
         draft.examDate = dateInput ? dateInput.value || "" : draft.examDate;
         saveProfileData(draft);
+        profileCountdownDateOverride = null;
+        profileCountdownScoreOverride = null;
         renderProfileUI();
-        flashSaved("Profile saved ✓");
+        window.__satPlanSyncedFromProfile = false;
+        window.dispatchEvent(new CustomEvent("sat:profile-updated", { detail: { ...draft } }));
+        flashSaved(window.__satPlanSyncedFromProfile ? "Saved & Study Plan updated ✓" : "Profile saved ✓");
       });
     }
 
@@ -1047,7 +1176,10 @@
       resetBtn.addEventListener("click", () => {
         draft = { ...DEFAULT_PROFILE };
         saveProfileData(draft);
+        profileCountdownDateOverride = null;
+        profileCountdownScoreOverride = null;
         renderProfileUI();
+        window.dispatchEvent(new CustomEvent("sat:profile-updated", { detail: { ...draft } }));
         flashSaved("Reset to defaults");
       });
     }
@@ -1096,8 +1228,15 @@
     window.addEventListener("sat:vocab-loaded", renderProfileUI);
     window.addEventListener("sat:history-updated", renderProfileUI);
     window.addEventListener("sat:auth-changed", renderProfileUI);
+    window.addEventListener("sat:plan-synced-profile", () => {
+      draft = loadProfileData();
+      profileCountdownDateOverride = null;
+      profileCountdownScoreOverride = null;
+      renderProfileUI();
+    });
 
     renderProfileUI();
+    startLiveExamCountdownTicker();
     setTimeout(renderProfileUI, 800);
   }
 

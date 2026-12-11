@@ -1,12 +1,16 @@
 /* ==========================================================================
    SAT Prep — Personalized Study Plan Generator, Test Day Planner & Dashboard Launcher
-   Подключается в index.html ПОСЛЕ dashboard.js и script.js:
-     <script src="study-plan.js"></script>
+   Synced two-way with Profile (Target SAT Score, Target SAT Date, Daily Study Goal)
    ========================================================================== */
 
 (function () {
   const PLAN_STORAGE_KEY = "sat_custom_study_plan_v1";
   const DAILY_PLAN_KEY = "sat_daily_plan_v1";
+  const PROFILE_STORAGE_KEY = "sat_profile_v1";
+  const ACTIVE_TAB_KEY = "sat_active_tab_v1";
+
+  const STUDY_PLAN_SVG_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>';
 
   const RW_DOMAINS = [
     { code: "CAS", label: "Craft and Structure" },
@@ -228,7 +232,7 @@
         margin-bottom: 18px;
         font-size: 13.5px;
         color: #1e293b;
-        line-height: 1.5;
+        line-height: 1.55;
       }
 
       .sp-auto-banner strong {
@@ -262,6 +266,25 @@
         color: #334155;
       }
 
+      .sp-label-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .sp-score-val {
+        font-size: 15px;
+        font-weight: 800;
+        color: #2563eb;
+      }
+
+      .sp-range {
+        width: 100%;
+        accent-color: #2563eb;
+        cursor: pointer;
+      }
+
       .sp-chips {
         display: flex;
         flex-wrap: wrap;
@@ -269,7 +292,7 @@
       }
 
       .sp-chip {
-        padding: 8px 14px;
+        padding: 8px 13px;
         border-radius: 12px;
         border: 1px solid #cbd5e1;
         background: #f8fafc;
@@ -336,10 +359,18 @@
 
       .sp-form-footer {
         display: flex;
-        justify-content: flex-end;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
         gap: 10px;
         padding-top: 14px;
         border-top: 1px solid #e2e8f0;
+      }
+
+      .sp-sync-note {
+        font-size: 12.5px;
+        color: #64748b;
+        font-weight: 600;
       }
 
       /* KPI Bar */
@@ -529,6 +560,7 @@
       .sp-badge.module { background: #fef3c7; color: #92400e; }
       .sp-badge.vocab { background: #dcfce7; color: #15803d; }
       .sp-badge.review { background: #fee2e2; color: #b91c1c; }
+      .sp-badge.hard { background: #ffedd5; color: #c2410c; }
 
       .sp-task-time {
         font-size: 11.5px;
@@ -606,13 +638,17 @@
       body.dark-theme .sp-auto-banner {
         color: #e2e8f0;
       }
+      body.dark-theme .sp-score-val {
+        color: #60a5fa;
+      }
       body.dark-theme .sp-card-sub,
       body.dark-theme .sp-day-sub,
       body.dark-theme .sp-kpi-lbl,
       body.dark-theme .sp-task-desc,
       body.dark-theme .sp-task-time,
       body.dark-theme .sp-mode-desc,
-      body.dark-theme .sp-dash-footer {
+      body.dark-theme .sp-dash-footer,
+      body.dark-theme .sp-sync-note {
         color: #94a3b8;
       }
       body.dark-theme .sp-kpi,
@@ -698,7 +734,7 @@
     document.head.appendChild(style);
   }
 
-  /* ---------- 2. Даты и хранилище ---------- */
+  /* ---------- 2. Даты, профиль и хранилище ---------- */
   function getTodayIso() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -726,6 +762,78 @@
     return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   }
 
+  function readProfileGoals() {
+    const defaults = {
+      displayName: "",
+      targetScore: 1500,
+      examDate: "",
+      dailyGoalMinutes: 30,
+      avatarColor: "#2563eb"
+    };
+    try {
+      const raw = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "null");
+      if (raw && typeof raw === "object") {
+        return { ...defaults, ...raw };
+      }
+    } catch (e) {}
+    return defaults;
+  }
+
+  function writeProfileGoalsFromPlan(updates) {
+    const current = readProfileGoals();
+    const next = { ...current };
+    let changed = false;
+
+    if (updates.examDate && /^\d{4}-\d{2}-\d{2}$/.test(updates.examDate) && next.examDate !== updates.examDate) {
+      next.examDate = updates.examDate;
+      changed = true;
+    }
+    if (updates.targetScore) {
+      const clamped = Math.min(1600, Math.max(800, Math.round(Number(updates.targetScore) / 10) * 10));
+      if (next.targetScore !== clamped) {
+        next.targetScore = clamped;
+        changed = true;
+      }
+    }
+    if (updates.dailyGoalMinutes) {
+      const mins = Number(updates.dailyGoalMinutes);
+      if ([15, 30, 45, 60, 90].includes(mins) && next.dailyGoalMinutes !== mins) {
+        next.dailyGoalMinutes = mins;
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      try {
+        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(next));
+      } catch (e) {}
+      window.dispatchEvent(new CustomEvent("sat:plan-synced-profile", { detail: next }));
+    }
+  }
+
+  function estimateBaselineScore() {
+    try {
+      if (typeof window.getQuestionBankStats === "function") {
+        const stats = window.getQuestionBankStats();
+        const domains = Object.values(stats?.domains || {});
+        let weighted = 0;
+        let solved = 0;
+        domains.forEach(d => {
+          if (d.acc !== null && d.solved > 0) {
+            weighted += d.acc * d.solved;
+            solved += d.solved;
+          }
+        });
+        if (solved >= 10) {
+          const avgAcc = weighted / solved; // 0..100
+          const est = Math.round((440 + avgAcc * 11.4) / 10) * 10;
+          return { score: Math.min(1560, Math.max(800, est)), fromHistory: true, avgAcc: Math.round(avgAcc) };
+        }
+      }
+    } catch (e) {}
+    return { score: 1200, fromHistory: false, avgAcc: null };
+  }
+
   function loadPlan() {
     try {
       const raw = localStorage.getItem(PLAN_STORAGE_KEY);
@@ -742,46 +850,81 @@
     localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(plan));
   }
 
-  /* ---------- 3. Авто-расчёт интенсивности по Test Day и целевому росту балла ---------- */
-  function computeAutoRecommendation(testDateIso, scoreBoost) {
+  /* ---------- 3. Авто-расчёт плана по Target SAT Date, Target SAT Score и Daily Goal ---------- */
+  function computeAutoRecommendation(testDateIso, targetScoreRaw, dailyGoalMinsRaw) {
     const today = getTodayIso();
-    const rawDays = diffDaysIso(today, testDateIso);
-    const daysUntilTest = Math.max(3, rawDays || 14);
-    const planDays = Math.min(45, Math.max(3, daysUntilTest));
-    const boost = Number(scoreBoost) || 100;
-    const weeks = Math.max(daysUntilTest / 7, 0.5);
-    const ptsPerWeek = Math.round(boost / weeks);
+    const rawDays = testDateIso ? diffDaysIso(today, testDateIso) : 21;
+    const daysUntilTest = Math.max(1, rawDays > 0 ? rawDays : 14);
+    const planDays = Math.min(45, Math.max(1, daysUntilTest));
 
+    const targetScore = Math.min(1600, Math.max(800, Number(targetScoreRaw) || 1500));
+    const dailyGoalMinutes = Number(dailyGoalMinsRaw) || 30;
+    const baseline = estimateBaselineScore();
+    const scoreGap = Math.max(40, targetScore - baseline.score);
+    const weeks = Math.max(daysUntilTest / 7, 0.5);
+    const ptsPerWeek = Math.round(scoreGap / weeks);
+
+    // Уровень сложности по целевому баллу
+    let tier = "foundation";
+    let tierLabel = "Core Mastery";
+    let hardFreq = "none";
+    if (targetScore >= 1500) {
+      tier = "elite";
+      tierLabel = targetScore >= 1550 ? "1550+ Elite Tier" : "1500+ Top Tier";
+      hardFreq = targetScore >= 1550 || daysUntilTest <= 10 ? "every2" : "every3";
+    } else if (targetScore >= 1350) {
+      tier = "high";
+      tierLabel = "1350–1490 High Tier";
+      hardFreq = "every3";
+    }
+
+    // Интенсивность учитывает и Daily Study Goal из Profile, и срочность до даты экзамена
     let intensity = "standard";
     let moduleFreq = "every2";
     let moduleFormat = "mixed";
-    let paceLabel = "Standard (~60m/day)";
-    let modLabel = "Modules every 2 days";
+    let paceLabel = "Standard (~45–60m/day)";
+    let modLabel = "Adaptive module every 2 days";
+    const isFinalWeek = daysUntilTest <= 7;
 
-    if (ptsPerWeek >= 55) {
+    if (dailyGoalMinutes >= 75 || (ptsPerWeek >= 65 && dailyGoalMinutes >= 45) || (isFinalWeek && targetScore >= 1500 && dailyGoalMinutes >= 45)) {
       intensity = "intensive";
       moduleFreq = "daily";
-      moduleFormat = "mixed";
-      paceLabel = "Intensive (~90m+/day)";
+      moduleFormat = isFinalWeek ? "mixed" : "mixed";
+      paceLabel = `Intensive (${dailyGoalMinutes}m+ goal)`;
       modLabel = "Daily adaptive modules";
-    } else if (ptsPerWeek >= 25) {
-      intensity = "standard";
-      moduleFreq = "every2";
-      moduleFormat = "mixed";
-      paceLabel = "Standard (~60m/day)";
-      modLabel = "Adaptive module every 2 days";
-    } else {
+    } else if (dailyGoalMinutes <= 25 && !isFinalWeek && targetScore < 1500) {
       intensity = "light";
       moduleFreq = "weekly";
-      moduleFormat = "full";
-      paceLabel = "Light (~30m/day)";
-      modLabel = "Weekly full adaptive mock";
+      moduleFormat = "express";
+      paceLabel = `Light (~${dailyGoalMinutes}m/day)`;
+      modLabel = "Weekly express adaptive module";
+    } else if (dailyGoalMinutes <= 35 && !isFinalWeek) {
+      intensity = "light";
+      moduleFreq = targetScore >= 1450 ? "every2" : "weekly";
+      moduleFormat = "express";
+      paceLabel = `Focused (~${dailyGoalMinutes}m/day)`;
+      modLabel = targetScore >= 1450 ? "Express module every 2 days" : "Weekly adaptive module";
+    } else if (isFinalWeek) {
+      intensity = dailyGoalMinutes <= 30 ? "light" : "standard";
+      moduleFreq = targetScore >= 1450 ? "daily" : "every2";
+      moduleFormat = dailyGoalMinutes <= 35 ? "express" : "mixed";
+      paceLabel = `Final-Week Sprint (~${dailyGoalMinutes}m/day)`;
+      modLabel = moduleFreq === "daily" ? "Daily adaptive sprints" : "Adaptive sprint every 2 days";
     }
 
     return {
       daysUntilTest,
       planDays,
+      targetScore,
+      baselineScore: baseline.score,
+      baselineFromHistory: baseline.fromHistory,
+      scoreGap,
       ptsPerWeek,
+      dailyGoalMinutes,
+      tier,
+      tierLabel,
+      hardFreq,
+      isFinalWeek,
       intensity,
       moduleFreq,
       moduleFormat,
@@ -811,27 +954,51 @@
     }
   }
 
-  function generateStudyPlan(rawPrefs) {
+  function generateStudyPlan(rawPrefs, previousPlan = null) {
     const startDate = getTodayIso();
     const prefs = { ...rawPrefs };
+    const targetScore = Math.min(1600, Math.max(800, Number(prefs.targetScore) || 1500));
+    const dailyGoalMinutes = Number(prefs.dailyGoalMinutes) || 30;
+    prefs.targetScore = targetScore;
+    prefs.dailyGoalMinutes = dailyGoalMinutes;
 
-    // Если включён Auto-режим — подставляем рекомендованные параметры
+    const rec = computeAutoRecommendation(prefs.testDate, targetScore, dailyGoalMinutes);
+    prefs.hardFreq = rec.hardFreq;
+    prefs.tierLabel = rec.tierLabel;
+
+    // Если включён Auto-режим — подставляем рекомендованные параметры из Profile / Test Day / Target Score
     if (prefs.planMode === "auto") {
-      const rec = computeAutoRecommendation(prefs.testDate, prefs.scoreBoost);
       prefs.duration = rec.planDays;
       prefs.intensity = rec.intensity;
       prefs.moduleFreq = rec.moduleFreq;
       prefs.moduleFormat = rec.moduleFormat;
     }
 
-    const totalDays = Math.min(45, Math.max(3, Number(prefs.duration) || 14));
+    const totalDays = Math.min(45, Math.max(1, Number(prefs.duration) || 14));
     const focus = prefs.focus || "balanced";
     const intensity = prefs.intensity || "standard";
     const moduleFreq = prefs.moduleFreq || "daily";
     const moduleFormat = prefs.moduleFormat || "mixed";
+    const hardFreq = prefs.hardFreq || "none";
     const includeVocab = Boolean(prefs.includeVocab);
     const includeMissed = Boolean(prefs.includeMissed);
     const prioritizeWeak = Boolean(prefs.prioritizeWeak);
+
+    // Сохраняем отметки о выполненных задачах при авто-пересборке из Профиля
+    const prevDoneByDateAndCat = new Map();
+    const prevDoneById = new Set();
+    if (previousPlan && Array.isArray(previousPlan.days)) {
+      previousPlan.days.forEach(d => {
+        (d.tasks || []).forEach(t => {
+          if (t.done) {
+            prevDoneById.add(t.id);
+            if (d.date && t.category) {
+              prevDoneByDateAndCat.set(`${d.date}:${t.category}`, true);
+            }
+          }
+        });
+      });
+    }
 
     const rwOrder = getOrderedDomains("RW", prioritizeWeak);
     const mathOrder = getOrderedDomains("Math", prioritizeWeak);
@@ -865,16 +1032,21 @@
       return sec;
     };
 
+    const wasDone = (id, dateIso, category) =>
+      prevDoneById.has(id) || prevDoneByDateAndCat.has(`${dateIso}:${category}`);
+
     for (let i = 0; i < totalDays; i++) {
       const dayNum = i + 1;
       const dateIso = addDaysIso(startDate, i);
       const tasks = [];
 
-      const isWeeklyMockDay = dayNum % 7 === 0 || (dayNum === totalDays && totalDays >= 5);
+      const isFinalPrepDay = totalDays >= 3 && dayNum === totalDays && prefs.testDate && diffDaysIso(dateIso, prefs.testDate) <= 1;
+      const isWeeklyMockDay = dayNum % 7 === 0 || (dayNum === totalDays && totalDays >= 5 && !isFinalPrepDay);
       const shouldAddModule =
-        moduleFreq === "daily" ||
-        (moduleFreq === "every2" && dayNum % 2 === 1) ||
-        (moduleFreq === "weekly" && isWeeklyMockDay);
+        !isFinalPrepDay &&
+        (moduleFreq === "daily" ||
+          (moduleFreq === "every2" && dayNum % 2 === 1) ||
+          (moduleFreq === "weekly" && isWeeklyMockDay));
 
       if (shouldAddModule) {
         const modSec = pickModuleSection(dayNum);
@@ -886,14 +1058,15 @@
           const cnt = modSec === "Math" ? 22 : 27;
           const timerSec = modSec === "Math" ? 2100 : 1920;
           const mins = modSec === "Math" ? "2 × 35 min" : "2 × 32 min";
+          const tid = `d${dayNum}_mod`;
           tasks.push({
-            id: `d${dayNum}_mod`,
+            id: tid,
             category: "module",
             badge: "Adaptive Module",
             title: `Full ${modSec === "Math" ? "Math" : "R&W"} Adaptive Module`,
             desc: `${cnt} + ${cnt} Qs · ${mins} · Bluebook exam mode`,
             minutes: modSec === "Math" ? 70 : 64,
-            done: false,
+            done: wasDone(tid, dateIso, "module"),
             action: {
               type: "module",
               section: modSec,
@@ -906,14 +1079,15 @@
           const cnt = modSec === "Math" ? 10 : 12;
           const timerSec = modSec === "Math" ? 960 : 840;
           const mins = modSec === "Math" ? "2 × 16 min" : "2 × 14 min";
+          const tid = `d${dayNum}_mod`;
           tasks.push({
-            id: `d${dayNum}_mod`,
+            id: tid,
             category: "module",
             badge: "Express Module",
             title: `Express ${modSec === "Math" ? "Math" : "R&W"} Adaptive Sprint`,
             desc: `${cnt} + ${cnt} Qs · ${mins} · Quick 2-stage adaptive routing`,
             minutes: modSec === "Math" ? 32 : 28,
-            done: false,
+            done: wasDone(tid, dateIso, "module"),
             action: {
               type: "module",
               section: modSec,
@@ -923,6 +1097,38 @@
             }
           });
         }
+      }
+
+      // Накануне экзамена — лёгкий разминочный день без перегрузки
+      if (isFinalPrepDay) {
+        const tidRev = `d${dayNum}_final_review`;
+        tasks.push({
+          id: tidRev,
+          category: "review",
+          badge: "Pre-Exam Warmup",
+          title: "Light Mistake Review & Formula Check",
+          desc: "Review missed questions calmly and stay fresh for SAT morning",
+          minutes: 15,
+          done: wasDone(tidRev, dateIso, "review"),
+          action: { type: "missed" }
+        });
+
+        if (includeVocab && focus !== "math_only") {
+          const tidVoc = `d${dayNum}_final_vocab`;
+          tasks.push({
+            id: tidVoc,
+            category: "vocab",
+            badge: "Vocabulary",
+            title: "Quick Vocab Warmup · 10 Flashcards",
+            desc: "Light review of high-yield SAT words before test day",
+            minutes: 8,
+            done: wasDone(tidVoc, dateIso, "vocab"),
+            action: { type: "vocab", mode: "flashcards" }
+          });
+        }
+
+        days.push({ day: dayNum, date: dateIso, tasks });
+        continue;
       }
 
       const drillSections = [];
@@ -963,14 +1169,16 @@
       drillSections.forEach((sec, idx) => {
         const dom = sec === "Math" ? nextMathDomain() : nextRwDomain();
         const mins = Math.round(qPerDrill * (sec === "Math" ? 1.5 : 1.2));
+        const tid = `d${dayNum}_drill_${idx}`;
+        const cat = sec === "Math" ? "math" : "rw";
         tasks.push({
-          id: `d${dayNum}_drill_${idx}`,
-          category: sec === "Math" ? "math" : "rw",
+          id: tid,
+          category: cat,
           badge: sec === "Math" ? "Math Drill" : "R&W Drill",
           title: `${dom.label} · ${qPerDrill} Qs`,
           desc: `Targeted ${sec === "Math" ? "SAT Math" : "Reading & Writing"} practice with instant explanations`,
           minutes: mins,
-          done: false,
+          done: wasDone(tid, dateIso, cat),
           action: {
             type: "topic",
             section: sec,
@@ -980,23 +1188,46 @@
         });
       });
 
-      if (includeMissed && (intensity === "intensive" || dayNum % 2 === 0)) {
+      // Целевой балл 1350+ / 1500+ автоматически включает Hardest Drills
+      const addHardDrill =
+        (hardFreq === "every2" && dayNum % 2 === 0) ||
+        (hardFreq === "every3" && dayNum % 3 === 0) ||
+        (targetScore >= 1550 && totalDays <= 7 && dayNum % 2 === 1);
+
+      if (addHardDrill) {
+        const hardLimit = targetScore >= 1550 ? 15 : 12;
+        const tidHard = `d${dayNum}_hard`;
         tasks.push({
-          id: `d${dayNum}_missed`,
+          id: tidHard,
+          category: "hard",
+          badge: `Target ${targetScore}+`,
+          title: `Hardest SAT Drills · ${hardLimit} Qs`,
+          desc: `High-difficulty Module 2 Upper Track questions calibrated for ${targetScore}+`,
+          minutes: Math.round(hardLimit * 1.4),
+          done: wasDone(tidHard, dateIso, "hard"),
+          action: { type: "hard", limit: hardLimit }
+        });
+      }
+
+      if (includeMissed && (intensity === "intensive" || dayNum % 2 === 0 || totalDays <= 7)) {
+        const tidMis = `d${dayNum}_missed`;
+        tasks.push({
+          id: tidMis,
           category: "review",
           badge: "Error Review",
           title: "Review Missed Questions",
           desc: "Retry questions you previously answered incorrectly to lock in concepts",
           minutes: 10,
-          done: false,
+          done: wasDone(tidMis, dateIso, "review"),
           action: { type: "missed" }
         });
       }
 
       if (includeVocab && focus !== "math_only") {
         const useBlitz = dayNum % 2 === 0;
+        const tidVoc = `d${dayNum}_vocab`;
         tasks.push({
-          id: `d${dayNum}_vocab`,
+          id: tidVoc,
           category: "vocab",
           badge: "Vocabulary",
           title: useBlitz ? "Context Blitz · 2 Rounds" : "SAT Vocab Flashcards · 15 Words",
@@ -1004,7 +1235,7 @@
             ? "Practice high-frequency SAT words in sentence context"
             : "Review new & learning words using 3D flashcards",
           minutes: 10,
-          done: false,
+          done: wasDone(tidVoc, dateIso, "vocab"),
           action: { type: "vocab", mode: useBlitz ? "blitz" : "flashcards" }
         });
       }
@@ -1046,6 +1277,11 @@
 
     if (act.type === "topic" && typeof window.startTopicQuickSession === "function") {
       window.startTopicQuickSession(act.section, act.domain, act.limit || 15);
+      return;
+    }
+
+    if (act.type === "hard" && typeof window.startHardestDrillsSession === "function") {
+      window.startHardestDrillsSession(act.limit || 15);
       return;
     }
 
@@ -1123,12 +1359,13 @@
     if (!listEl) return;
 
     const plan = loadPlan();
+    const profile = readProfileGoals();
+    const todayIso = getTodayIso();
     let tasks = [];
     let activeDayObj = null;
     let footerMeta = "Click any task to start practicing";
 
     if (plan) {
-      const todayIso = getTodayIso();
       const todayIdx = plan.days.findIndex(d => d.date === todayIso);
       const dayIdx =
         typeof plan.syncedDayIndex === "number" && plan.days[plan.syncedDayIndex]
@@ -1139,12 +1376,21 @@
       activeDayObj = plan.days[dayIdx] || plan.days[0];
       tasks = activeDayObj.tasks || [];
 
-      const daysLeft = plan.prefs?.testDate ? diffDaysIso(todayIso, plan.prefs.testDate) : null;
+      const effectiveDate = plan.prefs?.testDate || profile.examDate || "";
+      const daysLeft = effectiveDate ? diffDaysIso(todayIso, effectiveDate) : null;
       const countdown = daysLeft !== null && daysLeft >= 0 ? ` · ${daysLeft}d to SAT` : "";
-      const boostTxt = plan.prefs?.scoreBoost ? ` · +${plan.prefs.scoreBoost} pts goal` : "";
-      footerMeta = `Day ${activeDayObj.day}/${plan.days.length}${countdown}${boostTxt}`;
+      const targetScore = plan.prefs?.targetScore || profile.targetScore || null;
+      const goalTxt = targetScore ? ` · Target ${targetScore}` : "";
+      footerMeta = `Day ${activeDayObj.day}/${plan.days.length}${countdown}${goalTxt}`;
     } else {
       tasks = getDefaultDashboardTasks();
+      const parts = [];
+      if (profile.examDate) {
+        const dLeft = diffDaysIso(todayIso, profile.examDate);
+        if (dLeft >= 0) parts.push(`${dLeft}d to SAT`);
+      }
+      if (profile.targetScore) parts.push(`Target ${profile.targetScore}`);
+      if (parts.length) footerMeta = parts.join(" · ");
     }
 
     const doneCount = tasks.filter(t => t.done).length;
@@ -1161,7 +1407,7 @@
             <span class="sp-dash-text">${t.title}${t.minutes ? ` (~${t.minutes}m)` : ""}</span>
           </div>
           <button type="button" class="sp-dash-go" data-dash-go-id="${t.id}">
-            ${t.done ? "Redo" : "Start →"}
+            ${t.done ? "Redo" : "Start"}
           </button>
         </li>
       `
@@ -1180,7 +1426,7 @@
       footer.innerHTML = `
         <span>${footerMeta}</span>
         <button type="button" class="sp-dash-open-btn" id="sp-dash-open-plan-btn">
-          ${plan ? "Open Full Plan →" : "✨ Generate Study Plan →"}
+          ${plan ? "Open Full Plan" : "Generate Study Plan"}
         </button>
       `;
       const openBtn = document.getElementById("sp-dash-open-plan-btn");
@@ -1210,7 +1456,7 @@
       });
     });
 
-    // Клик по строке задачи или кнопке Start → сразу запускает работу
+    // Клик по строке задачи или кнопке Start сразу запускает работу
     listEl.querySelectorAll(".sp-dash-item").forEach(li => {
       li.addEventListener("click", e => {
         if (e.target.closest(".sp-dash-check")) return;
@@ -1231,14 +1477,22 @@
   };
 
   function getDefaultPrefs() {
+    const profile = readProfileGoals();
+    const today = getTodayIso();
+    const validProfileDate =
+      profile.examDate && diffDaysIso(today, profile.examDate) >= 1
+        ? profile.examDate
+        : addDaysIso(today, 21);
+
     return {
       planMode: "auto", // auto | manual
-      testDate: addDaysIso(getTodayIso(), 21),
-      scoreBoost: 150,
+      testDate: validProfileDate,
+      targetScore: Number(profile.targetScore) || 1500,
+      dailyGoalMinutes: Number(profile.dailyGoalMinutes) || 30,
       focus: "balanced",
       duration: 14,
       intensity: "standard",
-      moduleFreq: "daily",
+      moduleFreq: "every2",
       moduleFormat: "mixed",
       includeVocab: true,
       includeMissed: true,
@@ -1247,10 +1501,15 @@
   }
 
   function renderGeneratorForm(container, existingPlan) {
-    const prefs = existingPlan?.prefs ? { ...getDefaultPrefs(), ...existingPlan.prefs } : getDefaultPrefs();
-    const minTestDate = addDaysIso(getTodayIso(), 3);
-    if (!prefs.testDate || diffDaysIso(getTodayIso(), prefs.testDate) < 3) {
-      prefs.testDate = addDaysIso(getTodayIso(), 21);
+    const defaults = getDefaultPrefs();
+    const prefs = existingPlan?.prefs ? { ...defaults, ...existingPlan.prefs } : defaults;
+    // Подтягиваем актуальные Profile цели, если у старого плана не было targetScore
+    if (!prefs.targetScore) prefs.targetScore = defaults.targetScore;
+    if (!prefs.dailyGoalMinutes) prefs.dailyGoalMinutes = defaults.dailyGoalMinutes;
+
+    const minTestDate = addDaysIso(getTodayIso(), 1);
+    if (!prefs.testDate || diffDaysIso(getTodayIso(), prefs.testDate) < 1) {
+      prefs.testDate = defaults.testDate;
     }
 
     const makeChips = (name, options, currentVal) =>
@@ -1269,42 +1528,71 @@
       <header class="page-header sp-header">
         <div>
           <h1>Study Plan</h1>
-          <p>Set your SAT Test Day and target score boost — let Auto Mode build your schedule or customize everything yourself</p>
+          <p>Automatically synced with your Profile Target SAT Score, Exam Date, and Daily Study Goal</p>
         </div>
-        ${existingPlan ? `<button type="button" id="sp-cancel-edit-btn" class="secondary-btn">← Back to Current Plan</button>` : ""}
+        ${existingPlan ? `<button type="button" id="sp-cancel-edit-btn" class="secondary-btn">Back to Current Plan</button>` : ""}
       </header>
 
       <div class="sp-card">
         <h2 class="sp-card-title">Generate Your SAT Study Plan</h2>
-        <p class="sp-card-sub">Choose Auto Mode to calculate workload from your Test Day & score goal, or Manual Mode for full control.</p>
+        <p class="sp-card-sub">Auto Mode calibrates workload, adaptive modules, and Hardest Drills directly from your Test Day, Target SAT Score, and Daily Goal.</p>
 
         <div class="sp-mode-switch">
           <button type="button" class="sp-mode-btn ${!isManual ? "active" : ""}" data-sp-mode="auto">
-            <span class="sp-mode-title">⚡ Auto-Calculated Plan</span>
-            <span class="sp-mode-desc">Sets intensity & module frequency from your Test Day and score goal</span>
+            <span class="sp-mode-title">Auto-Calculated Plan</span>
+            <span class="sp-mode-desc">Uses your Target SAT Date, Target Score, and Daily Goal from Profile</span>
           </button>
           <button type="button" class="sp-mode-btn ${isManual ? "active" : ""}" data-sp-mode="manual">
-            <span class="sp-mode-title">🛠️ Manual Custom Setup</span>
+            <span class="sp-mode-title">Manual Custom Setup</span>
             <span class="sp-mode-desc">Pick your own plan length, daily workload, and module schedule</span>
           </button>
         </div>
 
         <div class="sp-form-grid">
           <div class="sp-field">
-            <label for="sp-test-date" class="sp-label">1. SAT Test Day</label>
+            <label for="sp-test-date" class="sp-label">1. Target SAT Date</label>
             <input type="date" id="sp-test-date" class="sp-date-input" min="${minTestDate}" value="${prefs.testDate}" />
           </div>
 
           <div class="sp-field">
-            <span class="sp-label">2. Target Score Increase</span>
+            <div class="sp-label-row">
+              <label for="sp-target-score-range" class="sp-label">2. Target SAT Score</label>
+              <strong id="sp-target-score-val" class="sp-score-val">${prefs.targetScore}</strong>
+            </div>
+            <input type="range" id="sp-target-score-range" class="sp-range" min="800" max="1600" step="10" value="${prefs.targetScore}" />
             <div class="sp-chips">
-              ${makeChips("scoreBoost", [
-                { value: 50, label: "+50 pts" },
-                { value: 100, label: "+100 pts" },
-                { value: 150, label: "+150 pts" },
-                { value: 200, label: "+200 pts" },
-                { value: 300, label: "+300+ pts" }
-              ], prefs.scoreBoost)}
+              ${makeChips("targetScore", [
+                { value: 1300, label: "1300" },
+                { value: 1400, label: "1400" },
+                { value: 1500, label: "1500" },
+                { value: 1550, label: "1550+" }
+              ], prefs.targetScore)}
+            </div>
+          </div>
+
+          <div class="sp-field">
+            <span class="sp-label">3. Daily Study Goal</span>
+            <div class="sp-chips">
+              ${makeChips("dailyGoalMinutes", [
+                { value: 15, label: "15m" },
+                { value: 30, label: "30m" },
+                { value: 45, label: "45m" },
+                { value: 60, label: "60m" },
+                { value: 90, label: "90m" }
+              ], prefs.dailyGoalMinutes)}
+            </div>
+          </div>
+
+          <div class="sp-field">
+            <span class="sp-label">4. Section Focus</span>
+            <div class="sp-chips">
+              ${makeChips("focus", [
+                { value: "balanced", label: "Balanced (50/50)" },
+                { value: "rw_heavy", label: "More R&W (70/30)" },
+                { value: "math_heavy", label: "More Math (70/30)" },
+                { value: "rw_only", label: "R&W Only" },
+                { value: "math_only", label: "Math Only" }
+              ], prefs.focus)}
             </div>
           </div>
 
@@ -1312,21 +1600,8 @@
             <div id="sp-auto-banner" class="sp-auto-banner"></div>
           </div>
 
-          <div class="sp-field full-span">
-            <span class="sp-label">3. Section Focus</span>
-            <div class="sp-chips">
-              ${makeChips("focus", [
-                { value: "balanced", label: "⚖️ Balanced (50/50)" },
-                { value: "rw_heavy", label: "📖 More R&W (70/30)" },
-                { value: "math_heavy", label: "📐 More Math (70/30)" },
-                { value: "rw_only", label: "R&W Only" },
-                { value: "math_only", label: "Math Only" }
-              ], prefs.focus)}
-            </div>
-          </div>
-
           <div class="sp-field sp-manual-only ${isManual ? "" : "is-hidden"}">
-            <span class="sp-label">4. Plan Length</span>
+            <span class="sp-label">5. Plan Length</span>
             <div class="sp-chips">
               ${makeChips("duration", [
                 { value: 7, label: "7 Days" },
@@ -1337,7 +1612,7 @@
           </div>
 
           <div class="sp-field sp-manual-only ${isManual ? "" : "is-hidden"}">
-            <span class="sp-label">5. Daily Workload</span>
+            <span class="sp-label">6. Daily Workload</span>
             <div class="sp-chips">
               ${makeChips("intensity", [
                 { value: "light", label: "Light (~30m)" },
@@ -1348,7 +1623,7 @@
           </div>
 
           <div class="sp-field sp-manual-only ${isManual ? "" : "is-hidden"}">
-            <label for="sp-mod-freq" class="sp-label">6. Adaptive Practice Modules</label>
+            <label for="sp-mod-freq" class="sp-label">7. Adaptive Practice Modules</label>
             <select id="sp-mod-freq" class="sp-select">
               <option value="daily" ${prefs.moduleFreq === "daily" ? "selected" : ""}>Every Day (Daily Module)</option>
               <option value="every2" ${prefs.moduleFreq === "every2" ? "selected" : ""}>Every 2 Days</option>
@@ -1358,7 +1633,7 @@
           </div>
 
           <div class="sp-field sp-manual-only ${isManual ? "" : "is-hidden"}">
-            <label for="sp-mod-format" class="sp-label">7. Module Length</label>
+            <label for="sp-mod-format" class="sp-label">8. Module Length</label>
             <select id="sp-mod-format" class="sp-select" ${prefs.moduleFreq === "none" ? "disabled" : ""}>
               <option value="mixed" ${prefs.moduleFormat === "mixed" ? "selected" : ""}>Mixed (Express daily + Full on Day 7/14)</option>
               <option value="express" ${prefs.moduleFormat === "express" ? "selected" : ""}>Express Adaptive Sprints (~30 min)</option>
@@ -1386,7 +1661,8 @@
         </div>
 
         <div class="sp-form-footer">
-          <button type="button" id="sp-generate-btn" class="primary-btn">✨ Generate Study Plan</button>
+          <span class="sp-sync-note">Changes here also sync to your Profile &amp; live exam countdown.</span>
+          <button type="button" id="sp-generate-btn" class="primary-btn">Generate Study Plan</button>
         </div>
       </div>
     `;
@@ -1394,21 +1670,29 @@
     const state = { ...prefs };
     const bannerEl = document.getElementById("sp-auto-banner");
     const dateInput = document.getElementById("sp-test-date");
+    const scoreRange = document.getElementById("sp-target-score-range");
+    const scoreValEl = document.getElementById("sp-target-score-val");
 
     const updateAutoBanner = () => {
       if (!bannerEl) return;
-      const rec = computeAutoRecommendation(state.testDate, state.scoreBoost);
+      const rec = computeAutoRecommendation(state.testDate, state.targetScore, state.dailyGoalMinutes);
+      const hardNote =
+        rec.hardFreq !== "none"
+          ? ` + <strong>Hardest Drills</strong> (${rec.tierLabel})`
+          : ` (${rec.tierLabel})`;
+
       if (state.planMode === "auto") {
         bannerEl.innerHTML = `
-          📅 <strong>${rec.daysUntilTest} days</strong> until Test Day (${formatShortDate(state.testDate)}) ·
-          🎯 Goal: <strong>+${state.scoreBoost} pts</strong> (~${rec.ptsPerWeek} pts/week)<br/>
-          ⚡ Auto Recommendation: <strong>${rec.paceLabel}</strong> · <strong>${rec.modLabel}</strong> · ${rec.planDays}-day roadmap
+          <strong>${rec.daysUntilTest} ${rec.daysUntilTest === 1 ? "day" : "days"}</strong> until SAT (${formatShortDate(state.testDate)}) ·
+          Target: <strong>${rec.targetScore}</strong> ·
+          Daily Goal: <strong>${rec.dailyGoalMinutes} min</strong><br/>
+          Auto Plan: <strong>${rec.paceLabel}</strong> · <strong>${rec.modLabel}</strong>${hardNote} · ${rec.planDays}-day roadmap
         `;
       } else {
         bannerEl.innerHTML = `
-          📅 <strong>${rec.daysUntilTest} days</strong> until Test Day (${formatShortDate(state.testDate)}) ·
-          🎯 Goal: <strong>+${state.scoreBoost} pts</strong> ·
-          🛠️ Manual mode active — customize duration, workload, and modules below.
+          <strong>${rec.daysUntilTest} ${rec.daysUntilTest === 1 ? "day" : "days"}</strong> until SAT (${formatShortDate(state.testDate)}) ·
+          Target: <strong>${rec.targetScore}</strong>${hardNote} ·
+          Manual mode active — customize duration, workload, and modules below.
         `;
       }
     };
@@ -1438,15 +1722,30 @@
       });
     }
 
+    if (scoreRange && scoreValEl) {
+      scoreRange.addEventListener("input", () => {
+        state.targetScore = Number(scoreRange.value) || 1500;
+        scoreValEl.textContent = String(state.targetScore);
+        container.querySelectorAll('.sp-chip[data-sp-group="targetScore"]').forEach(b => {
+          b.classList.toggle("active", Number(b.dataset.spVal) === state.targetScore);
+        });
+        updateAutoBanner();
+      });
+    }
+
     container.querySelectorAll(".sp-chip").forEach(btn => {
       btn.addEventListener("click", () => {
         const grp = btn.dataset.spGroup;
         const val = btn.dataset.spVal;
-        state[grp] = grp === "duration" || grp === "scoreBoost" ? Number(val) : val;
+        state[grp] = ["duration", "targetScore", "dailyGoalMinutes"].includes(grp) ? Number(val) : val;
         container.querySelectorAll(`.sp-chip[data-sp-group="${grp}"]`).forEach(b => {
           b.classList.toggle("active", b === btn);
         });
-        if (grp === "scoreBoost") updateAutoBanner();
+        if (grp === "targetScore") {
+          if (scoreRange) scoreRange.value = String(state.targetScore);
+          if (scoreValEl) scoreValEl.textContent = String(state.targetScore);
+        }
+        if (grp === "targetScore" || grp === "dailyGoalMinutes") updateAutoBanner();
       });
     });
 
@@ -1477,8 +1776,13 @@
         state.includeMissed = Boolean(document.getElementById("sp-opt-missed")?.checked);
         state.prioritizeWeak = Boolean(document.getElementById("sp-opt-weak")?.checked);
 
-        const newPlan = generateStudyPlan(state);
+        const newPlan = generateStudyPlan(state, existingPlan);
         savePlan(newPlan);
+        writeProfileGoalsFromPlan({
+          examDate: state.testDate,
+          targetScore: state.targetScore,
+          dailyGoalMinutes: state.dailyGoalMinutes
+        });
         selectedDayIndex = 0;
         isEditingConfig = false;
         renderStudyPlanTab();
@@ -1511,11 +1815,14 @@
     const dayMinutes = activeDay.tasks.reduce((sum, t) => sum + (t.minutes || 0), 0);
     const dayDone = activeDay.tasks.filter(t => t.done).length;
 
-    const daysLeft = plan.prefs?.testDate ? Math.max(0, diffDaysIso(todayIso, plan.prefs.testDate)) : null;
-    const boostLabel = plan.prefs?.scoreBoost ? `+${plan.prefs.scoreBoost} pts goal` : "";
+    const profile = readProfileGoals();
+    const effectiveDate = plan.prefs?.testDate || profile.examDate || "";
+    const effectiveScore = plan.prefs?.targetScore || profile.targetScore || 1500;
+    const daysLeft = effectiveDate ? Math.max(0, diffDaysIso(todayIso, effectiveDate)) : null;
+    const targetLabel = `Target ${effectiveScore}`;
     const testMeta =
       daysLeft !== null
-        ? ` · Test Day: ${formatShortDate(plan.prefs.testDate)} (${daysLeft}d left)`
+        ? ` · Test Day: ${formatShortDate(effectiveDate)} (${daysLeft}d left)`
         : "";
 
     const daysStripHtml = plan.days
@@ -1541,14 +1848,14 @@
             <div class="sp-task-info">
               <div class="sp-task-badges">
                 <span class="sp-badge ${t.category}">${t.badge}</span>
-                <span class="sp-task-time">⏱ ~${t.minutes} min</span>
+                <span class="sp-task-time">~${t.minutes} min</span>
               </div>
               <div class="sp-task-title">${t.title}</div>
               <div class="sp-task-desc">${t.desc}</div>
             </div>
           </div>
           <button type="button" class="sp-launch-btn" data-launch-id="${t.id}">
-            ${t.done ? "Redo →" : "Start →"}
+            ${t.done ? "Redo" : "Start"}
           </button>
         </div>
       `
@@ -1559,11 +1866,11 @@
       <header class="page-header sp-header">
         <div>
           <h1>Study Plan</h1>
-          <p>${FOCUS_LABELS[plan.prefs?.focus] || "Balanced"}${boostLabel ? " · " + boostLabel : ""}${testMeta}</p>
+          <p>${FOCUS_LABELS[plan.prefs?.focus] || "Balanced"} · ${targetLabel}${testMeta}</p>
         </div>
         <div class="sp-header-actions">
-          <button type="button" id="sp-sync-today-btn" class="secondary-btn">📌 Pin Day ${activeDay.day} on Dashboard</button>
-          <button type="button" id="sp-customize-btn" class="primary-btn">⚙️ Customize / New Plan</button>
+          <button type="button" id="sp-sync-today-btn" class="secondary-btn">Pin Day ${activeDay.day} on Dashboard</button>
+          <button type="button" id="sp-customize-btn" class="primary-btn">Customize Plan</button>
         </div>
       </header>
 
@@ -1574,8 +1881,8 @@
             <div class="sp-kpi-lbl">Overall Progress</div>
           </div>
           <div class="sp-kpi">
-            <div class="sp-kpi-val">${doneTasks} / ${totalTasks}</div>
-            <div class="sp-kpi-lbl">Tasks Completed</div>
+            <div class="sp-kpi-val">${effectiveScore}</div>
+            <div class="sp-kpi-lbl">Target SAT Score</div>
           </div>
           <div class="sp-kpi">
             <div class="sp-kpi-val">${daysLeft !== null ? `${daysLeft} days` : `${completedDays}/${plan.days.length}`}</div>
@@ -1668,16 +1975,75 @@
     }
   }
 
-  /* ---------- 8. Монтирование вкладки ---------- */
+  /* ---------- 8. Авто-обновление Study Plan при изменении Profile ---------- */
+  function syncPlanFromProfile(profileDetail) {
+    const profile = profileDetail && typeof profileDetail === "object" ? profileDetail : readProfileGoals();
+    const existing = loadPlan();
+    const today = getTodayIso();
+    const hasFutureDate = Boolean(profile.examDate && diffDaysIso(today, profile.examDate) >= 1);
+
+    if (!existing) {
+      // Даже если план ещё не создан — обновляем форму и футер Dashboard
+      window.__satPlanSyncedFromProfile = false;
+      renderStudyPlanTab();
+      renderDashboardDailyPlan();
+      return;
+    }
+
+    const prevPrefs = existing.prefs || {};
+    const nextDate = hasFutureDate ? profile.examDate : prevPrefs.testDate || addDaysIso(today, 21);
+    const nextScore = Math.min(1600, Math.max(800, Number(profile.targetScore) || prevPrefs.targetScore || 1500));
+    const nextDailyMins = Number(profile.dailyGoalMinutes) || prevPrefs.dailyGoalMinutes || 30;
+
+    const changed =
+      prevPrefs.testDate !== nextDate ||
+      Number(prevPrefs.targetScore || 0) !== nextScore ||
+      Number(prevPrefs.dailyGoalMinutes || 0) !== nextDailyMins;
+
+    if (!changed) {
+      window.__satPlanSyncedFromProfile = false;
+      renderStudyPlanTab();
+      renderDashboardDailyPlan();
+      return;
+    }
+
+    const mergedPrefs = {
+      ...getDefaultPrefs(),
+      ...prevPrefs,
+      testDate: nextDate,
+      targetScore: nextScore,
+      dailyGoalMinutes: nextDailyMins
+    };
+
+    const rebuilt = generateStudyPlan(mergedPrefs, existing);
+    rebuilt.syncedDayIndex = 0;
+    savePlan(rebuilt);
+    selectedDayIndex = 0;
+    window.__satPlanSyncedFromProfile = true;
+
+    renderStudyPlanTab();
+    renderDashboardDailyPlan();
+  }
+
+  /* ---------- 9. Монтирование вкладки ---------- */
   function activateTab(tabName) {
+    if (typeof window.switchAppTab === "function") {
+      window.switchAppTab(tabName, true);
+      return;
+    }
     document.querySelectorAll(".nav-tab-btn").forEach(btn => {
-      btn.classList.toggle("active", btn.dataset.tab === tabName);
+      const match = btn.dataset.tab === tabName;
+      btn.classList.toggle("active", match);
+      btn.setAttribute("aria-selected", String(match));
     });
     document.querySelectorAll(".tab-panel").forEach(panel => {
       const match = panel.id === `tab-${tabName}`;
       panel.classList.toggle("hidden", !match);
       panel.classList.toggle("active", match);
     });
+    try {
+      localStorage.setItem(ACTIVE_TAB_KEY, tabName);
+    } catch (e) {}
   }
 
   function mountStudyPlanTab() {
@@ -1692,7 +2058,7 @@
       navBtn.type = "button";
       navBtn.className = "nav-tab-btn";
       navBtn.dataset.tab = "studyplan";
-      navBtn.innerHTML = `<span class="nav-icon">🗓️</span><span>Study Plan</span>`;
+      navBtn.innerHTML = `<span class="nav-icon is-svg-icon">${STUDY_PLAN_SVG_ICON}</span><span>Study Plan</span>`;
 
       const dashBtn = sidebarNav.querySelector('.nav-tab-btn[data-tab="dashboard"]');
       if (dashBtn) {
@@ -1731,11 +2097,24 @@
       });
     });
 
+    // Подписка на обновления из Profile
+    window.addEventListener("sat:profile-updated", e => {
+      syncPlanFromProfile(e.detail);
+    });
+
     const existing = loadPlan();
     if (existing) {
       const todayIdx = existing.days.findIndex(d => d.date === getTodayIso());
       if (todayIdx >= 0) selectedDayIndex = todayIdx;
     }
+
+    // Если в URL передали ?tab=studyplan — открываем вкладку сразу
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if ((params.get("tab") || "").trim().toLowerCase() === "studyplan") {
+        activateTab("studyplan");
+      }
+    } catch (e) {}
 
     renderStudyPlanTab();
     renderDashboardDailyPlan();
