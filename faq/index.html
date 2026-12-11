@@ -383,11 +383,10 @@
 
   <script>
     (function () {
-      // Рекомендуемый быстрый вариант (AWS, ответ < 1 сек, 250 писем/мес бесплатно):
-      // получи бесплатный ключ на https://web3forms.com для alizada.murad11@gmail.com и вставь сюда.
-      const WEB3FORMS_ACCESS_KEY = "";
-      // Запасной вариант (FormSubmit), если ключ Web3Forms пока пустой:
-      const FEEDBACK_RECIPIENT = "alizada.murad11@gmail.com";
+      // Быстрая отправка отзывов на info@sattutor.az через Web3Forms (публичный Access Key)
+      const WEB3FORMS_ACCESS_KEY = "1d489040-d572-477f-81ea-8127da7b456e";
+      // Запасной контактный адрес для mailto при отсутствии сети
+      const FEEDBACK_RECIPIENT = "info@sattutor.az";
       const SEND_TIMEOUT_MS = 12000;
 
       const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
