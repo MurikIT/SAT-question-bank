@@ -181,10 +181,6 @@
     card.innerHTML = `
       <div class="history-menu-header">
         <h3 class="history-menu-title">Vocabulary Progress</h3>
-        <div class="history-menu-actions">
-          <button type="button" id="dash-open-vocab-btn" class="history-action-btn">Open Vocabulary →</button>
-          <button type="button" id="dash-open-flashcards-btn" class="history-action-btn">Flashcards</button>
-        </div>
       </div>
 
       <div class="history-kpis">
@@ -228,23 +224,6 @@
       </div>
     `;
 
-    const openVocabBtn = document.getElementById("dash-open-vocab-btn");
-    if (openVocabBtn) {
-      openVocabBtn.onclick = () => {
-        const navBtn = document.querySelector('.nav-tab-btn[data-tab="vocab"]');
-        if (navBtn) navBtn.click();
-        switchVocabMode("bank");
-      };
-    }
-
-    const openFcBtn = document.getElementById("dash-open-flashcards-btn");
-    if (openFcBtn) {
-      openFcBtn.onclick = () => {
-        const navBtn = document.querySelector('.nav-tab-btn[data-tab="vocab"]');
-        if (navBtn) navBtn.click();
-        switchVocabMode("flashcards");
-      };
-    }
   }
 
   /* ---------- Mode 1: Word Bank ---------- */
