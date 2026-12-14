@@ -350,8 +350,14 @@ function stripScreenReaderGraphDescriptions(html) {
   if (!html || typeof html !== "string") return "";
   let out = html;
 
-  try {
-    const parser = new DOMParser();
+  const needsDomClean =
+    /<(?:ul|ol)\b/i.test(out) ||
+    /sr-only|visually-hidden|screen-reader|assistive-text|longdesc/i.test(out) ||
+    /The following \d+|The graph (?:shows|displays)|The (?:horizontal|vertical|x-|y-)axis/i.test(out);
+
+  if (needsDomClean) {
+    try {
+      const parser = new DOMParser();
     const doc = parser.parseFromString(`<div>${out}</div>`, "text/html");
     const root = doc.body.firstElementChild;
 
@@ -382,9 +388,10 @@ function stripScreenReaderGraphDescriptions(html) {
         }
       });
 
-      out = root.innerHTML;
-    }
-  } catch (e) {}
+        out = root.innerHTML;
+      }
+    } catch (e) {}
+  }
 
   // 3. Убираем слово "blank" сразу после подчёркиваний (даже если между ними есть HTML-теги или пробелы)
   out = out.replace(/([_\u2014\u2013\u2500]{2,})(?:\s|&nbsp;|<[^>]+>)*blank\b/gi, "$1");
@@ -701,7 +708,7 @@ function initDraggableDesmosWindow() {
     <div class="desmos-window-body">
       <iframe
         id="desmos-iframe"
-        src="https://www.desmos.com/calculator"
+        data-src="https://www.desmos.com/calculator"
         title="Desmos Graphing Calculator"
         allow="clipboard-write"
       ></iframe>
@@ -798,6 +805,10 @@ function initDraggableDesmosWindow() {
 
   window.DesmosModule = {
     open() {
+      const iframe = document.getElementById("desmos-iframe");
+      if (iframe && !iframe.getAttribute("src") && iframe.dataset.src) {
+        iframe.src = iframe.dataset.src;
+      }
       document.querySelectorAll(".desmos-modal, #desmos-modal, #desmosModal").forEach(el => {
         if (el !== win) el.classList.add("hidden");
       });
@@ -3731,8 +3742,8 @@ async function initApp() {
   allQuestions = [...rwQuestions, ...mathQuestions];
 
   if (!loadedAny && filterStatus) {
-    filterStatus.textContent = "Could not load questions JSON files. Run via a local server.";
-    filterStatus.classList.add("hidden");
+    filterStatus.textContent = "Could not load questions JSON files. Please refresh the page or check your connection.";
+    filterStatus.classList.remove("hidden");
   }
 
   renderMenuHistoryDashboard();

@@ -524,6 +524,7 @@
   75% { transform: translateX(6px); }
 }
 
+.match-tile.wrong,
 .match-tile.wrong-shake {
   border-color: #ef4444;
   background: #fef2f2;
@@ -743,6 +744,7 @@ body.dark-theme .blitz-opt-btn.correct:disabled {
   opacity: 1 !important;
 }
 
+body.dark-theme .match-tile.wrong,
 body.dark-theme .match-tile.wrong-shake,
 body.dark-theme .blitz-opt-btn.is-wrong,
 body.dark-theme .blitz-opt-btn.is-wrong:disabled,
@@ -1243,336 +1245,13 @@ body.dark-theme .explanation-box strong {
 }
 
 /* ==========================================================================
-   HOME PAGE (LANDING SCREEN -> GET STARTED -> SIGN UP)
-   ========================================================================== */
-body.home-page-open {
-  overflow: hidden;
-}
-
-.sat-home-page {
-  position: fixed;
-  inset: 0;
-  z-index: 9000;
-  background: linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%);
-  color: #0f172a;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-}
-
-.sat-home-page.hidden {
-  display: none !important;
-}
-
-.sat-home-nav {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 28px;
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.sat-home-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.sat-home-brand-title {
-  font-size: 16px;
-  font-weight: 800;
-  color: #0f172a;
-  line-height: 1.15;
-}
-
-.sat-home-brand-sub {
-  font-size: 12px;
-  color: #64748b;
-}
-
-.sat-home-nav-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.sat-home-signin-btn {
-  padding: 8px 16px;
-  border-radius: 10px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #1e293b;
-  font-size: 13.5px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.sat-home-signin-btn:hover {
-  background: #f1f5f9;
-}
-
-.sat-home-cta-sm {
-  padding: 8px 16px;
-  border-radius: 10px;
-  border: none;
-  background: #2563eb;
-  color: #ffffff;
-  font-size: 13.5px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
-}
-
-.sat-home-cta-sm:hover {
-  background: #1d4ed8;
-}
-
-.sat-home-main {
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: 52px 24px 72px;
-  display: flex;
-  flex-direction: column;
-  gap: 56px;
-}
-
-.sat-home-hero {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-}
-
-.sat-home-badge {
-  display: inline-block;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: #dbeafe;
-  color: #1d4ed8;
-  font-size: 12.5px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-}
-
-.sat-home-title {
-  margin: 0;
-  max-width: 760px;
-  font-size: clamp(30px, 5vw, 48px);
-  font-weight: 900;
-  line-height: 1.12;
-  color: #0f172a;
-}
-
-.sat-home-lead {
-  margin: 0;
-  max-width: 660px;
-  font-size: 17px;
-  line-height: 1.6;
-  color: #475569;
-}
-
-.sat-home-hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 6px;
-}
-
-.sat-home-cta-primary {
-  padding: 14px 28px;
-  border-radius: 14px;
-  border: none;
-  background: #2563eb;
-  color: #ffffff;
-  font-size: 16px;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.28);
-  transition: transform 0.15s ease, background-color 0.15s ease;
-}
-
-.sat-home-cta-primary:hover {
-  background: #1d4ed8;
-  transform: translateY(-1px);
-}
-
-.sat-home-cta-secondary {
-  padding: 14px 24px;
-  border-radius: 14px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #334155;
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.sat-home-cta-secondary:hover {
-  background: #f1f5f9;
-}
-
-.sat-home-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(140px, 1fr));
-  gap: 14px;
-  width: min(640px, 100%);
-  margin-top: 14px;
-}
-
-.sat-home-stat {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  padding: 16px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
-}
-
-.sat-home-stat strong {
-  font-size: 24px;
-  font-weight: 900;
-  color: #2563eb;
-}
-
-.sat-home-stat span {
-  font-size: 13px;
-  color: #64748b;
-  font-weight: 600;
-}
-
-.sat-home-features {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.sat-home-feature-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 20px;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
-}
-
-.sat-home-feat-icon {
-  font-size: 26px;
-  line-height: 1;
-}
-
-.sat-home-feature-card h3 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 800;
-  color: #0f172a;
-}
-
-.sat-home-feature-card p {
-  margin: 0;
-  font-size: 14.5px;
-  line-height: 1.55;
-  color: #475569;
-}
-
-.sat-home-bottom-cta {
-  background: #0f172a;
-  color: #ffffff;
-  border-radius: 24px;
-  padding: 36px 28px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
-.sat-home-bottom-cta h2 {
-  margin: 0;
-  font-size: 26px;
-  font-weight: 800;
-}
-
-.sat-home-bottom-cta p {
-  margin: 0 0 6px;
-  font-size: 15px;
-  color: #cbd5e1;
-}
-
-body.dark-theme .sat-home-page {
-  background: linear-gradient(180deg, #0b1120 0%, #111827 100%);
-  color: #f8fafc;
-}
-
-body.dark-theme .sat-home-nav {
-  background: rgba(15, 23, 42, 0.9);
-  border-color: #1f2937;
-}
-
-body.dark-theme .sat-home-brand-title,
-body.dark-theme .sat-home-title,
-body.dark-theme .sat-home-feature-card h3 {
-  color: #f8fafc;
-}
-
-body.dark-theme .sat-home-lead,
-body.dark-theme .sat-home-feature-card p {
-  color: #cbd5e1;
-}
-
-body.dark-theme .sat-home-stat,
-body.dark-theme .sat-home-feature-card,
-body.dark-theme .sat-home-signin-btn,
-body.dark-theme .sat-home-cta-secondary {
-  background: #1e293b;
-  border-color: #334155;
-  color: #f1f5f9;
-}
-
-/* ==========================================================================
-   MOBILE: ОТКЛЮЧЕНИЕ HIGHLIGHT ТОЛЬКО НА ТЕЛЕФОНАХ + АДАПТИВ HOME PAGE
+   MOBILE HIGHLIGHTER HIDE & SIDEBAR HOME LINK
    ========================================================================== */
 @media (max-width: 860px) {
   #rw-highlighter-bar,
   .rw-highlighter-bar {
     display: none !important;
   }
-
-  .sat-home-nav {
-    padding: 12px 14px;
-  }
-
-  .sat-home-main {
-    padding: 32px 16px 56px;
-    gap: 36px;
-  }
-
-  .sat-home-stats {
-    grid-template-columns: 1fr;
-  }
-
-  .sat-home-features {
-    grid-template-columns: 1fr;
-  }
-}
-/* Home Page: hide global #auth-widget & clickable brand */
-body.home-page-open #auth-widget {
-  display: none !important;
-}
-
-.sat-home-page .hidden {
-  display: none !important;
 }
 
 .sidebar-brand.is-home-link {
@@ -1588,94 +1267,45 @@ body.home-page-open #auth-widget {
 body.dark-theme .sidebar-brand.is-home-link:hover {
   background: #1e293b;
 }
-/* Home Page Footer & Contact Email */
-.sat-home-footer {
+
+/* Pagination Load More button in Vocabulary Bank */
+.vocab-load-more-wrap {
+  grid-column: 1 / -1;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  padding-top: 22px;
-  border-top: 1px solid #cbd5e1;
-  font-size: 13.5px;
-  color: #64748b;
+  justify-content: center;
+  padding: 10px 0 6px;
 }
 
-.sat-home-footer-left strong {
-  color: #0f172a;
-}
-
-.sat-home-footer-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.sat-home-email-link {
-  color: #2563eb;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.sat-home-email-link:hover {
-  text-decoration: underline;
-}
-
-.sat-home-copy-btn {
-  padding: 4px 10px;
-  border-radius: 8px;
+.vocab-load-more-btn {
+  padding: 10px 22px;
+  border-radius: 999px;
   border: 1px solid #cbd5e1;
   background: #ffffff;
-  color: #334155;
-  font-size: 12px;
+  color: #1d4ed8;
+  font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
-.sat-home-copy-btn:hover {
-  background: #f1f5f9;
-  border-color: #94a3b8;
+.vocab-load-more-btn:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  transform: translateY(-1px);
 }
 
-.sat-home-copy-btn.is-copied {
-  background: #dcfce7;
-  border-color: #16a34a;
-  color: #166534;
-}
-
-body.dark-theme .sat-home-footer {
-  border-color: #1f2937;
-  color: #94a3b8;
-}
-
-body.dark-theme .sat-home-footer-left strong {
-  color: #f8fafc;
-}
-
-body.dark-theme .sat-home-email-link {
-  color: #60a5fa;
-}
-
-body.dark-theme .sat-home-copy-btn {
+body.dark-theme .vocab-load-more-btn {
   background: #1e293b;
   border-color: #334155;
-  color: #e2e8f0;
+  color: #93c5fd;
 }
 
-body.dark-theme .sat-home-copy-btn.is-copied {
-  background: #14532d;
-  border-color: #22c55e;
-  color: #dcfce7;
+body.dark-theme .vocab-load-more-btn:hover {
+  background: #172554;
+  border-color: #3b82f6;
 }
 
-@media (max-width: 860px) {
-  .sat-home-footer {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-}
 /* Clean UI: hide redundant subtitles & filler card descriptions in app.html */
 #tab-modules .page-header p,
 #tab-modules .module-card p,

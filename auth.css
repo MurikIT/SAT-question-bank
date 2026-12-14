@@ -220,48 +220,6 @@
   border: 1px solid #bbf7d0;
 }
 
-/* Поддержка тёмной темы */
-body.dark-mode .auth-modal,
-body.dark .auth-modal,
-[data-theme="dark"] .auth-modal {
-  background: #1e293b;
-  color: #f8fafc;
-}
-
-body.dark-mode .auth-field label,
-body.dark .auth-field label,
-[data-theme="dark"] .auth-field label {
-  color: #cbd5e1;
-}
-
-body.dark-mode .auth-field input,
-body.dark .auth-field input,
-[data-theme="dark"] .auth-field input {
-  background: #0f172a;
-  color: #f8fafc;
-  border-color: #334155;
-}
-
-body.dark-mode .auth-tabs,
-body.dark .auth-tabs,
-[data-theme="dark"] .auth-tabs {
-  background: #0f172a;
-}
-
-body.dark-mode .auth-tab.active,
-body.dark .auth-tab.active,
-[data-theme="dark"] .auth-tab.active {
-  background: #334155;
-  color: #ffffff;
-}
-
-body.dark-mode .auth-user-pill,
-body.dark .auth-user-pill,
-[data-theme="dark"] .auth-user-pill {
-  background: #1e293b;
-  color: #f8fafc;
-  border-color: #334155;
-}
 .auth-divider {
   display: flex;
   align-items: center;
@@ -306,29 +264,6 @@ body.dark .auth-user-pill,
 .auth-google-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-body.dark-mode .auth-divider::before,
-body.dark-mode .auth-divider::after,
-body.dark .auth-divider::before,
-body.dark .auth-divider::after,
-[data-theme="dark"] .auth-divider::before,
-[data-theme="dark"] .auth-divider::after {
-  border-color: #334155;
-}
-
-body.dark-mode .auth-google-btn,
-body.dark .auth-google-btn,
-[data-theme="dark"] .auth-google-btn {
-  background: #0f172a;
-  color: #f8fafc;
-  border-color: #334155;
-}
-
-body.dark-mode .auth-google-btn:hover,
-body.dark .auth-google-btn:hover,
-[data-theme="dark"] .auth-google-btn:hover {
-  background: #1e293b;
 }
 
 /* ==========================================================================

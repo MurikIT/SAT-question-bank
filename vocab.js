@@ -8,9 +8,11 @@
   let isLoaded = false;
   let loadError = false;
 
+  const VOCAB_PAGE_SIZE = 60;
   let activeMode = "bank"; // bank | flashcards | match | blitz
   let statusFilter = "all";
   let searchQuery = "";
+  let visibleLimit = VOCAB_PAGE_SIZE;
   let lastVisibleWords = [];
 
   /* ---------- Storage Helpers ---------- */
@@ -306,11 +308,14 @@
     lastVisibleWords = visible;
 
     if (!visible.length) {
-      gridEl.innerHTML = `<div class="vocab-empty-state">No words match your current filter. Try clearing the search or adding a custom word.</div>`;
+      gridEl.innerHTML = `<div class="vocab-empty-state">No words match your current filter. Try clearing the search.</div>`;
       return;
     }
 
-    gridEl.innerHTML = visible
+    const slice = visible.slice(0, visibleLimit);
+    const remaining = visible.length - slice.length;
+
+    const cardsHtml = slice
       .map(w => {
         const st = getWordStatus(w.id, progress);
         const synHtml = (w.synonyms || [])
@@ -356,41 +361,15 @@
       })
       .join("");
 
-    gridEl.querySelectorAll(".vocab-speak-btn").forEach(btn => {
-      btn.addEventListener("click", e => {
-        e.stopPropagation();
-        speakWord(btn.dataset.speak);
-      });
-    });
+    const loadMoreHtml = remaining > 0
+      ? `<div class="vocab-load-more-wrap">
+           <button type="button" class="vocab-load-more-btn" id="vocab-load-more-btn">
+             Show more words (${remaining} remaining)
+           </button>
+         </div>`
+      : "";
 
-    gridEl.querySelectorAll(".vocab-st-btn").forEach(btn => {
-      btn.addEventListener("click", e => {
-        e.stopPropagation();
-        const wid = btn.dataset.wid;
-        const targetStatus = btn.dataset.setStatus;
-        const current = getWordStatus(wid);
-        setWordStatus(wid, current === targetStatus ? "new" : targetStatus);
-      });
-    });
-
-    gridEl.querySelectorAll(".vocab-del-btn").forEach(btn => {
-      btn.addEventListener("click", e => {
-        e.stopPropagation();
-        const wid = btn.dataset.delCustom;
-        const nextCustom = loadCustomWords().filter(item => item.id !== wid);
-        saveCustomWords(nextCustom);
-        const prog = loadProgress();
-        delete prog[wid];
-        saveProgress(prog);
-        renderVocabTab();
-      });
-    });
-
-    gridEl.querySelectorAll(".vocab-card").forEach(card => {
-      card.addEventListener("click", () => {
-        openZoomModal(card.dataset.wordId);
-      });
-    });
+    gridEl.innerHTML = cardsHtml + loadMoreHtml;
   }
 
   /* ---------- Word Card Zoom Modal ---------- */
@@ -691,12 +670,12 @@
       } else {
         combo = 0;
         if (comboEl) comboEl.textContent = "0";
-        wBtn.classList.add("wrong");
-        dBtn.classList.add("wrong");
+        wBtn.classList.add("wrong", "wrong-shake");
+        dBtn.classList.add("wrong", "wrong-shake");
         setTimeout(() => {
-          wBtn.classList.remove("wrong", "selected");
-          dBtn.classList.remove("wrong", "selected");
-        }, 320);
+          wBtn.classList.remove("wrong", "wrong-shake", "selected");
+          dBtn.classList.remove("wrong", "wrong-shake", "selected");
+        }, 340);
         selectedWordId = null;
         selectedDefId = null;
       }
@@ -751,9 +730,14 @@
 
   function startBlitzGame() {
     stopBlitzTimer();
-    const candidates = getAllWords().filter(w => w.example && String(w.example).trim().length > 10);
+    const candidates = getAllWords().filter(w => {
+      if (!w.example || String(w.example).trim().length <= 10) return false;
+      return blankWordInExample(w.example, w.word).includes("blitz-blank");
+    });
     const pool = candidates.length >= 4 ? candidates : getAllWords();
     if (!pool.length) return;
+    let blitzDeck = shuffle(pool);
+    let blitzCursor = 0;
 
     document.getElementById("blitz-start-screen")?.classList.add("hidden");
     document.getElementById("blitz-gameover")?.classList.add("hidden");
@@ -806,7 +790,11 @@
         feedbackEl.classList.add("hidden");
         feedbackEl.textContent = "";
       }
-      const target = shuffle(pool)[0];
+      if (blitzCursor >= blitzDeck.length) {
+        blitzDeck = shuffle(pool);
+        blitzCursor = 0;
+      }
+      const target = blitzDeck[blitzCursor++];
       const distractors = shuffle(pool.filter(w => w.id !== target.id)).slice(0, 3);
       const choices = shuffle([target, ...distractors]);
 
@@ -914,16 +902,65 @@
     const addForm = document.getElementById("vocab-add-form");
     const addCancelBtn = document.getElementById("vocab-add-cancel-btn");
 
+    const gridEl = document.getElementById("vocab-cards-grid");
+    if (gridEl) {
+      gridEl.addEventListener("click", e => {
+        const loadMoreBtn = e.target.closest("#vocab-load-more-btn");
+        if (loadMoreBtn) {
+          visibleLimit += VOCAB_PAGE_SIZE;
+          renderVocabTab();
+          return;
+        }
+        const speakBtn = e.target.closest(".vocab-speak-btn");
+        if (speakBtn) {
+          e.stopPropagation();
+          speakWord(speakBtn.dataset.speak);
+          return;
+        }
+        const stBtn = e.target.closest(".vocab-st-btn");
+        if (stBtn) {
+          e.stopPropagation();
+          const wid = stBtn.dataset.wid;
+          const targetStatus = stBtn.dataset.setStatus;
+          const current = getWordStatus(wid);
+          setWordStatus(wid, current === targetStatus ? "new" : targetStatus);
+          return;
+        }
+        const delBtn = e.target.closest(".vocab-del-btn");
+        if (delBtn) {
+          e.stopPropagation();
+          const wid = delBtn.dataset.delCustom;
+          const nextCustom = loadCustomWords().filter(item => item.id !== wid);
+          saveCustomWords(nextCustom);
+          const prog = loadProgress();
+          delete prog[wid];
+          saveProgress(prog);
+          renderVocabTab();
+          return;
+        }
+        const card = e.target.closest(".vocab-card");
+        if (card) {
+          openZoomModal(card.dataset.wordId);
+        }
+      });
+    }
+
+    let searchDebounceTimer = null;
     if (searchInput) {
       searchInput.addEventListener("input", () => {
         searchQuery = searchInput.value;
-        renderVocabTab();
+        visibleLimit = VOCAB_PAGE_SIZE;
+        if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(() => {
+          renderVocabTab();
+        }, 140);
       });
     }
 
     statusPills.forEach(btn => {
       btn.addEventListener("click", () => {
         statusFilter = btn.dataset.vstatus || "all";
+        visibleLimit = VOCAB_PAGE_SIZE;
         statusPills.forEach(b => b.classList.toggle("active", b === btn));
         renderVocabTab();
       });
