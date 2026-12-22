@@ -3349,6 +3349,20 @@ function showSessionSummary() {
   summaryScreen.classList.remove("hidden");
 
   renderAllMath();
+
+  window.dispatchEvent(new CustomEvent("sat:session-completed", {
+    detail: {
+      section: activeSection,
+      domain: activeDomainFilter,
+      isAdaptive: Boolean(activeModuleRun),
+      total: filteredQuestions.length,
+      answered,
+      correct,
+      wrong,
+      skipped,
+      accuracy
+    }
+  }));
 }
 
 function returnToMenu() {
@@ -3366,6 +3380,7 @@ function returnToMenu() {
   summaryScreen.classList.add("hidden");
   menuScreen.classList.remove("hidden");
   renderMenuHistoryDashboard();
+  window.dispatchEvent(new CustomEvent("sat:returned-to-menu"));
 }
 
 /* ---------- Events & Init ---------- */

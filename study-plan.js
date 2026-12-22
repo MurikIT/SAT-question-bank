@@ -730,6 +730,387 @@
           grid-template-columns: 1fr;
         }
       }
+
+      /* Live Vocab Study Plan Progress Banner */
+      .sp-vocab-tracker {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+        padding: 11px 16px;
+        margin-bottom: 12px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+        border: 1px solid #bfdbfe;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
+        flex-shrink: 0;
+      }
+      .sp-vocab-tracker.is-done {
+        background: linear-gradient(135deg, #dcfce7 0%, #f0fdf4 100%);
+        border-color: #86efac;
+      }
+      .sp-vt-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        flex: 1;
+      }
+      .sp-vt-pill {
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: #2563eb;
+        color: #ffffff;
+        white-space: nowrap;
+      }
+      .sp-vocab-tracker.is-done .sp-vt-pill {
+        background: #16a34a;
+      }
+      .sp-vt-title {
+        font-size: 13.5px;
+        font-weight: 700;
+        color: #0f172a;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .sp-vt-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+      .sp-vt-bar {
+        width: 110px;
+        height: 7px;
+        border-radius: 999px;
+        background: #dbeafe;
+        overflow: hidden;
+      }
+      .sp-vt-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #2563eb 0%, #16a34a 100%);
+        transition: width 0.25s ease;
+      }
+      .sp-vt-count {
+        font-size: 13px;
+        font-weight: 800;
+        color: #1d4ed8;
+        font-variant-numeric: tabular-nums;
+      }
+      .sp-vocab-tracker.is-done .sp-vt-count {
+        color: #15803d;
+      }
+      .sp-vt-close {
+        border: none;
+        background: transparent;
+        color: #64748b;
+        font-size: 15px;
+        cursor: pointer;
+        padding: 2px 6px;
+        border-radius: 6px;
+      }
+      .sp-vt-close:hover {
+        background: rgba(15, 23, 42, 0.08);
+        color: #0f172a;
+      }
+
+      /* Floating Task Completion Toast */
+      .sp-floating-toast {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 9400;
+        max-width: min(390px, calc(100vw - 28px));
+        background: #ffffff;
+        border: 1px solid #86efac;
+        border-left: 4px solid #16a34a;
+        border-radius: 16px;
+        padding: 13px 16px;
+        box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        animation: spToastIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .sp-floating-toast.is-hiding {
+        opacity: 0;
+        transform: translateY(-8px);
+        transition: opacity 0.22s ease, transform 0.22s ease;
+      }
+      @keyframes spToastIn {
+        from { opacity: 0; transform: translateY(-12px) scale(0.97); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      .sp-ft-icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 999px;
+        background: #dcfce7;
+        color: #15803d;
+        font-size: 15px;
+        font-weight: 900;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .sp-ft-body {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        flex: 1;
+      }
+      .sp-ft-title {
+        font-size: 14px;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.3;
+      }
+      .sp-ft-sub {
+        font-size: 12.5px;
+        color: #475569;
+        line-height: 1.4;
+      }
+      .sp-ft-close {
+        border: none;
+        background: transparent;
+        color: #94a3b8;
+        font-size: 15px;
+        cursor: pointer;
+        padding: 2px 5px;
+        border-radius: 6px;
+        line-height: 1;
+      }
+      .sp-ft-close:hover {
+        color: #0f172a;
+        background: #f1f5f9;
+      }
+
+      /* Daily Plan Completed Celebration Modal */
+      .sp-celebrate-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 9500;
+        background: rgba(15, 23, 42, 0.56);
+        backdrop-filter: blur(5px);
+        -webkit-backdrop-filter: blur(5px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        animation: spFadeIn 0.22s ease;
+      }
+      @keyframes spFadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+      .sp-celebrate-card {
+        position: relative;
+        width: min(460px, 100%);
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 24px;
+        padding: 30px 28px 26px;
+        text-align: center;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+        overflow: hidden;
+        animation: spPopIn 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      @keyframes spPopIn {
+        from { opacity: 0; transform: scale(0.9) translateY(14px); }
+        to { opacity: 1; transform: scale(1) translateY(0); }
+      }
+      .sp-confetti-layer {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        overflow: hidden;
+      }
+      .sp-confetti-piece {
+        position: absolute;
+        top: -14px;
+        width: 9px;
+        height: 14px;
+        border-radius: 3px;
+        opacity: 0.92;
+        animation: spConfettiFall 2.4s cubic-bezier(0.25, 0.6, 0.35, 1) forwards;
+      }
+      @keyframes spConfettiFall {
+        0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+        80% { opacity: 1; }
+        100% { transform: translateY(420px) rotate(540deg); opacity: 0; }
+      }
+      .sp-cel-badge {
+        position: relative;
+        width: 68px;
+        height: 68px;
+        margin: 0 auto 14px;
+        border-radius: 22px;
+        background: linear-gradient(135deg, #2563eb 0%, #16a34a 100%);
+        color: #ffffff;
+        font-size: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 12px 26px rgba(37, 99, 235, 0.28);
+      }
+      .sp-cel-eyebrow {
+        position: relative;
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: #dcfce7;
+        color: #15803d;
+        font-size: 11.5px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 10px;
+      }
+      .sp-celebrate-card h3 {
+        position: relative;
+        margin: 0 0 8px;
+        font-size: 24px;
+        font-weight: 900;
+        color: #0f172a;
+        line-height: 1.2;
+      }
+      .sp-cel-desc {
+        position: relative;
+        margin: 0 0 18px;
+        font-size: 14.5px;
+        color: #475569;
+        line-height: 1.55;
+      }
+      .sp-cel-stats {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 22px;
+      }
+      .sp-cel-stat-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 11px 10px;
+      }
+      .sp-cel-stat-val {
+        display: block;
+        font-size: 18px;
+        font-weight: 800;
+        color: #0f172a;
+      }
+      .sp-cel-stat-lbl {
+        display: block;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #64748b;
+        margin-top: 2px;
+      }
+      .sp-cel-actions {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .sp-cel-actions button {
+        min-width: 140px;
+      }
+
+      /* Dark Mode for Auto-Complete Toast, Vocab Bar & Celebration Modal */
+      body.dark-theme .sp-vocab-tracker {
+        background: linear-gradient(135deg, #172554 0%, #0f291e 100%);
+        border-color: #1e3a8a;
+      }
+      body.dark-theme .sp-vocab-tracker.is-done {
+        background: linear-gradient(135deg, #14532d 0%, #0f291e 100%);
+        border-color: #22c55e;
+      }
+      body.dark-theme .sp-vt-title {
+        color: #f8fafc;
+      }
+      body.dark-theme .sp-vt-bar {
+        background: #334155;
+      }
+      body.dark-theme .sp-vt-count {
+        color: #93c5fd;
+      }
+      body.dark-theme .sp-vocab-tracker.is-done .sp-vt-count {
+        color: #4ade80;
+      }
+      body.dark-theme .sp-vt-close {
+        color: #94a3b8;
+      }
+      body.dark-theme .sp-vt-close:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: #ffffff;
+      }
+      body.dark-theme .sp-floating-toast {
+        background: #111827;
+        border-color: #166534;
+        border-left-color: #22c55e;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      }
+      body.dark-theme .sp-ft-icon {
+        background: #14532d;
+        color: #4ade80;
+      }
+      body.dark-theme .sp-ft-title {
+        color: #f8fafc;
+      }
+      body.dark-theme .sp-ft-sub {
+        color: #cbd5e1;
+      }
+      body.dark-theme .sp-ft-close:hover {
+        background: #1e293b;
+        color: #f8fafc;
+      }
+      body.dark-theme .sp-celebrate-card {
+        background: #111827;
+        border-color: #1f2937;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      }
+      body.dark-theme .sp-cel-eyebrow {
+        background: #14532d;
+        color: #4ade80;
+      }
+      body.dark-theme .sp-celebrate-card h3,
+      body.dark-theme .sp-cel-stat-val {
+        color: #f8fafc;
+      }
+      body.dark-theme .sp-cel-desc,
+      body.dark-theme .sp-cel-stat-lbl {
+        color: #94a3b8;
+      }
+      body.dark-theme .sp-cel-stat-box {
+        background: #1e293b;
+        border-color: #334155;
+      }
+      @media (max-width: 560px) {
+        .sp-floating-toast {
+          top: 12px;
+          right: 12px;
+          left: 12px;
+          max-width: none;
+        }
+        .sp-cel-actions {
+          flex-direction: column;
+        }
+        .sp-cel-actions button {
+          width: 100%;
+        }
+      }
     `;
     document.head.appendChild(style);
   }
@@ -1255,10 +1636,376 @@
     };
   }
 
-  /* ---------- 5. Запуск задачи (из Study Plan и с Dashboard) ---------- */
-  function launchTask(task) {
+  /* ---------- 5. Авто-отметка задач, уведомления и поздравление за день ---------- */
+  let activeTrackedTask = null;
+  let pendingDayCelebration = null;
+  let toastDismissTimer = null;
+
+  function resolveVocabTargetCount(task) {
+    const act = task && task.action ? task.action : {};
+    if (act.targetCount && Number(act.targetCount) > 0) return Number(act.targetCount);
+    const title = String(task?.title || "");
+    const m = title.match(/(\d+)\s*(?:words?|flashcards?|rounds?)/i);
+    if (m && Number(m[1]) > 0) return Number(m[1]);
+    if (act.mode === "blitz") return 2;
+    if (act.mode === "match") return 1;
+    return 10;
+  }
+
+  function getStudyStreakDays() {
+    try {
+      const meta = JSON.parse(localStorage.getItem("sat_study_meta_v1") || "null");
+      if (meta && Number(meta.streak) > 0) return Number(meta.streak);
+    } catch (e) {}
+    return 1;
+  }
+
+  function removeVocabTrackerBanner() {
+    const existing = document.getElementById("sp-vocab-tracker");
+    if (existing) existing.remove();
+  }
+
+  function renderVocabTrackerBanner(isJustCompleted = false) {
+    const vocabPanel = document.getElementById("tab-vocab");
+    if (!vocabPanel) return;
+
+    if (!activeTrackedTask || activeTrackedTask.actionType !== "vocab") {
+      if (!isJustCompleted) removeVocabTrackerBanner();
+      return;
+    }
+
+    const target = Math.max(1, activeTrackedTask.targetCount || 1);
+    const cur = Math.min(target, activeTrackedTask.progressCount || 0);
+    const pct = Math.round((cur / target) * 100);
+    const unit =
+      activeTrackedTask.vocabMode === "blitz" || activeTrackedTask.vocabMode === "match"
+        ? target === 1 ? "round" : "rounds"
+        : "words";
+
+    let bar = document.getElementById("sp-vocab-tracker");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "sp-vocab-tracker";
+      bar.className = "sp-vocab-tracker";
+      const header = vocabPanel.querySelector(".vocab-header");
+      if (header) {
+        header.insertAdjacentElement("afterend", bar);
+      } else {
+        vocabPanel.prepend(bar);
+      }
+    }
+
+    bar.classList.toggle("is-done", isJustCompleted || cur >= target);
+    bar.innerHTML = `
+      <div class="sp-vt-left">
+        <span class="sp-vt-pill">${isJustCompleted || cur >= target ? "✓ Completed" : "Study Plan"}</span>
+        <span class="sp-vt-title">${activeTrackedTask.title}</span>
+      </div>
+      <div class="sp-vt-right">
+        <div class="sp-vt-bar"><div class="sp-vt-fill" style="width: ${pct}%;"></div></div>
+        <span class="sp-vt-count">${cur} / ${target} ${unit}</span>
+        <button type="button" class="sp-vt-close" id="sp-vt-close-btn" title="Dismiss tracker" aria-label="Dismiss">✕</button>
+      </div>
+    `;
+
+    const closeBtn = document.getElementById("sp-vt-close-btn");
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => {
+        activeTrackedTask = null;
+        removeVocabTrackerBanner();
+      });
+    }
+  }
+
+  function showTaskToast(title, subtitle) {
+    const prev = document.getElementById("sp-floating-toast");
+    if (prev) prev.remove();
+    if (toastDismissTimer) {
+      clearTimeout(toastDismissTimer);
+      toastDismissTimer = null;
+    }
+
+    const toast = document.createElement("div");
+    toast.id = "sp-floating-toast";
+    toast.className = "sp-floating-toast";
+    toast.setAttribute("role", "status");
+    toast.innerHTML = `
+      <span class="sp-ft-icon">✓</span>
+      <div class="sp-ft-body">
+        <div class="sp-ft-title">${title}</div>
+        <div class="sp-ft-sub">${subtitle}</div>
+      </div>
+      <button type="button" class="sp-ft-close" aria-label="Close">✕</button>
+    `;
+
+    const dismiss = () => {
+      if (!toast.parentElement) return;
+      toast.classList.add("is-hiding");
+      setTimeout(() => toast.remove(), 220);
+    };
+
+    toast.querySelector(".sp-ft-close")?.addEventListener("click", dismiss);
+    document.body.appendChild(toast);
+    toastDismissTimer = setTimeout(dismiss, 4800);
+  }
+
+  function showDayCelebrationModal(info) {
+    if (!info) return;
+    const prev = document.getElementById("sp-celebrate-modal");
+    if (prev) prev.remove();
+
+    const streak = getStudyStreakDays();
+    const colors = ["#2563eb", "#16a34a", "#f59e0b", "#ec4899", "#8b5cf6", "#06b6d4"];
+    const confettiHtml = Array.from({ length: 26 }, (_, i) => {
+      const left = Math.round((i * 3.9 + (i % 3) * 2) % 98);
+      const delay = ((i % 9) * 0.08).toFixed(2);
+      const dur = (1.9 + (i % 5) * 0.22).toFixed(2);
+      const color = colors[i % colors.length];
+      return `<span class="sp-confetti-piece" style="left:${left}%;background:${color};animation-delay:${delay}s;animation-duration:${dur}s;"></span>`;
+    }).join("");
+
+    const heading = info.isFullPlanComplete
+      ? "Entire Study Plan Complete!"
+      : info.dayNumber
+      ? `Day ${info.dayNumber} Complete!`
+      : "Daily Plan Complete!";
+
+    const desc = info.isFullPlanComplete
+      ? "Amazing discipline! You finished every single scheduled task in your SAT Study Plan."
+      : `Great job! You completed all ${info.totalTasks} tasks scheduled for ${info.dayLabel}. Keep this momentum going toward your target SAT score.`;
+
+    const hasNextDay = typeof info.nextDayIndex === "number" && info.nextDayIndex >= 0;
+
+    const backdrop = document.createElement("div");
+    backdrop.id = "sp-celebrate-modal";
+    backdrop.className = "sp-celebrate-backdrop";
+    backdrop.setAttribute("role", "dialog");
+    backdrop.setAttribute("aria-modal", "true");
+    backdrop.innerHTML = `
+      <div class="sp-celebrate-card">
+        <div class="sp-confetti-layer" aria-hidden="true">${confettiHtml}</div>
+        <div class="sp-cel-badge" aria-hidden="true">🏆</div>
+        <span class="sp-cel-eyebrow">100% Daily Goal Reached</span>
+        <h3>${heading}</h3>
+        <p class="sp-cel-desc">${desc}</p>
+        <div class="sp-cel-stats">
+          <div class="sp-cel-stat-box">
+            <span class="sp-cel-stat-val">${info.totalTasks} / ${info.totalTasks}</span>
+            <span class="sp-cel-stat-lbl">Tasks Completed</span>
+          </div>
+          <div class="sp-cel-stat-box">
+            <span class="sp-cel-stat-val">🔥 ${streak} ${streak === 1 ? "day" : "days"}</span>
+            <span class="sp-cel-stat-lbl">Study Streak</span>
+          </div>
+        </div>
+        <div class="sp-cel-actions">
+          ${hasNextDay ? `<button type="button" class="secondary-btn" id="sp-cel-next-day-btn">Preview Day ${info.nextDayNumber}</button>` : ""}
+          <button type="button" class="primary-btn" id="sp-cel-close-btn">Awesome, Continue</button>
+        </div>
+      </div>
+    `;
+
+    const closeModal = () => {
+      document.removeEventListener("keydown", onEsc);
+      backdrop.remove();
+    };
+    const onEsc = e => {
+      if (e.key === "Escape") closeModal();
+    };
+
+    backdrop.addEventListener("click", e => {
+      if (e.target === backdrop) closeModal();
+    });
+    document.addEventListener("keydown", onEsc);
+    document.body.appendChild(backdrop);
+
+    document.getElementById("sp-cel-close-btn")?.addEventListener("click", closeModal);
+    document.getElementById("sp-cel-next-day-btn")?.addEventListener("click", () => {
+      closeModal();
+      selectedDayIndex = info.nextDayIndex;
+      activateTab("studyplan");
+      renderStudyPlanTab();
+    });
+  }
+
+  function triggerDayCompleteIfNeeded(wasAlreadyComplete, info, showToastOnlyIfOnSummary = true) {
+    if (wasAlreadyComplete || !info) return false;
+    const summaryEl = document.getElementById("summary-screen");
+    const isSummaryVisible = Boolean(summaryEl && !summaryEl.classList.contains("hidden"));
+
+    if (showToastOnlyIfOnSummary && isSummaryVisible) {
+      pendingDayCelebration = info;
+      showTaskToast(
+        info.dayNumber ? `Day ${info.dayNumber} Complete! 🎉` : "Daily Plan Complete! 🎉",
+        `All ${info.totalTasks} tasks done — click Back to Menu to celebrate.`
+      );
+    } else {
+      pendingDayCelebration = null;
+      showDayCelebrationModal(info);
+    }
+    return true;
+  }
+
+  function completeTrackedTask(tracked) {
+    if (!tracked || !tracked.taskId) return;
+
+    if (tracked.source === "plan") {
+      const plan = loadPlan();
+      if (!plan || !Array.isArray(plan.days)) return;
+
+      let dayIdx = typeof tracked.dayIndex === "number" && plan.days[tracked.dayIndex] ? tracked.dayIndex : -1;
+      let targetTask = dayIdx >= 0 ? (plan.days[dayIdx].tasks || []).find(t => t.id === tracked.taskId) : null;
+
+      if (!targetTask) {
+        for (let i = 0; i < plan.days.length; i++) {
+          const found = (plan.days[i].tasks || []).find(t => t.id === tracked.taskId);
+          if (found) {
+            dayIdx = i;
+            targetTask = found;
+            break;
+          }
+        }
+      }
+      if (!targetTask) return;
+
+      const dayObj = plan.days[dayIdx];
+      const wasTaskDone = Boolean(targetTask.done);
+      const wasDayDone = dayObj.tasks.length > 0 && dayObj.tasks.every(t => t.done);
+
+      targetTask.done = true;
+      savePlan(plan);
+      renderStudyPlanTab();
+      renderDashboardDailyPlan();
+
+      const doneCount = dayObj.tasks.filter(t => t.done).length;
+      const totalTasks = dayObj.tasks.length;
+      const isDayNowDone = totalTasks > 0 && doneCount === totalTasks;
+      const isFullPlanComplete = plan.days.every(d => d.tasks.length > 0 && d.tasks.every(t => t.done));
+
+      if (isDayNowDone && !wasDayDone) {
+        triggerDayCompleteIfNeeded(false, {
+          dayNumber: dayObj.day,
+          dayLabel: `Day ${dayObj.day}`,
+          totalTasks,
+          isFullPlanComplete,
+          nextDayIndex: dayIdx + 1 < plan.days.length ? dayIdx + 1 : -1,
+          nextDayNumber: dayIdx + 1 < plan.days.length ? plan.days[dayIdx + 1].day : null
+        }, true);
+      } else if (!wasTaskDone) {
+        showTaskToast(
+          "Task Completed!",
+          `${targetTask.title} · ${doneCount} of ${totalTasks} tasks done for Day ${dayObj.day}`
+        );
+      }
+      return;
+    }
+
+    // Default Dashboard Daily Plan (when custom Study Plan hasn't been generated yet)
+    const defTasks = getDefaultDashboardTasks();
+    const target = defTasks.find(t => t.id === tracked.taskId);
+    if (!target) return;
+
+    const wasTaskDone = Boolean(target.done);
+    const wasDayDone = defTasks.length > 0 && defTasks.every(t => t.done);
+
+    const updated = defTasks.map(t => ({
+      id: t.id,
+      text: t.title,
+      done: t.id === tracked.taskId ? true : Boolean(t.done)
+    }));
+    localStorage.setItem(DAILY_PLAN_KEY, JSON.stringify(updated));
+    renderDashboardDailyPlan();
+
+    const doneCount = updated.filter(t => t.done).length;
+    const totalTasks = updated.length;
+    const isDayNowDone = totalTasks > 0 && doneCount === totalTasks;
+
+    if (isDayNowDone && !wasDayDone) {
+      triggerDayCompleteIfNeeded(false, {
+        dayNumber: null,
+        dayLabel: "today",
+        totalTasks,
+        isFullPlanComplete: false,
+        nextDayIndex: -1,
+        nextDayNumber: null
+      }, true);
+    } else if (!wasTaskDone) {
+      showTaskToast(
+        "Task Completed!",
+        `${target.title} · ${doneCount} of ${totalTasks} tasks done today`
+      );
+    }
+  }
+
+  function handleSessionCompleted() {
+    if (!activeTrackedTask) return;
+    if (activeTrackedTask.actionType === "vocab") return;
+    const finished = activeTrackedTask;
+    activeTrackedTask = null;
+    completeTrackedTask(finished);
+  }
+
+  function handleReturnedToMenu() {
+    if (activeTrackedTask && activeTrackedTask.actionType !== "vocab") {
+      // User exited test or setup early without completing
+      activeTrackedTask = null;
+    }
+    if (pendingDayCelebration) {
+      const info = pendingDayCelebration;
+      pendingDayCelebration = null;
+      setTimeout(() => showDayCelebrationModal(info), 160);
+    }
+  }
+
+  function handleVocabActivity(detail) {
+    if (!activeTrackedTask || activeTrackedTask.actionType !== "vocab") return;
+    if (!detail || !detail.type) return;
+
+    const mode = activeTrackedTask.vocabMode || "flashcards";
+    if (mode === "flashcards" && detail.type === "flashcard") {
+      const wid = String(detail.wordId || `c_${Date.now()}`);
+      if (!activeTrackedTask.seenWordIds.has(wid)) {
+        activeTrackedTask.seenWordIds.add(wid);
+        activeTrackedTask.progressCount = activeTrackedTask.seenWordIds.size;
+      }
+    } else if (mode === "blitz" && detail.type === "blitz") {
+      activeTrackedTask.progressCount += 1;
+    } else if (mode === "match" && detail.type === "match") {
+      activeTrackedTask.progressCount += 1;
+    } else {
+      return;
+    }
+
+    if (activeTrackedTask.progressCount >= activeTrackedTask.targetCount) {
+      renderVocabTrackerBanner(true);
+      const finished = activeTrackedTask;
+      activeTrackedTask = null;
+      completeTrackedTask(finished);
+      setTimeout(removeVocabTrackerBanner, 2200);
+    } else {
+      renderVocabTrackerBanner(false);
+    }
+  }
+
+  function launchTask(task, context = null) {
     if (!task || !task.action) return;
     const act = task.action;
+
+    const source = context && context.source ? context.source : (loadPlan() ? "plan" : "default");
+    const dayIndex = context && typeof context.dayIndex === "number" ? context.dayIndex : selectedDayIndex;
+
+    activeTrackedTask = {
+      taskId: task.id,
+      title: task.title || "Study Plan Task",
+      source,
+      dayIndex,
+      actionType: act.type,
+      vocabMode: act.mode || "flashcards",
+      targetCount: act.type === "vocab" ? resolveVocabTargetCount(task) : 1,
+      progressCount: 0,
+      seenWordIds: new Set()
+    };
+    removeVocabTrackerBanner();
 
     if (act.type === "module" && typeof window.startAdaptiveModule === "function") {
       window.startAdaptiveModule({
@@ -1306,6 +2053,7 @@
       setTimeout(() => {
         const modeBtn = document.querySelector(`#vocab-mode-tabs .vocab-mode-btn[data-vmode="${act.mode || "flashcards"}"]`);
         if (modeBtn) modeBtn.click();
+        renderVocabTrackerBanner(false);
       }, 60);
     }
   }
@@ -1363,6 +2111,7 @@
     const todayIso = getTodayIso();
     let tasks = [];
     let activeDayObj = null;
+    let activeDayIdx = -1;
     let footerMeta = "Click any task to start practicing";
 
     if (plan) {
@@ -1373,7 +2122,8 @@
           : todayIdx >= 0
           ? todayIdx
           : 0;
-      activeDayObj = plan.days[dayIdx] || plan.days[0];
+      activeDayIdx = plan.days[dayIdx] ? dayIdx : 0;
+      activeDayObj = plan.days[activeDayIdx] || plan.days[0];
       tasks = activeDayObj.tasks || [];
 
       const effectiveDate = plan.prefs?.testDate || profile.examDate || "";
@@ -1438,21 +2188,47 @@
       }
     }
 
-    // Обработчики чекбоксов (синхронизируются с Study Plan)
+    // Обработчики чекбоксов (синхронизируются с Study Plan + поздравление при 100%)
     listEl.querySelectorAll(".sp-dash-check").forEach(cb => {
       cb.addEventListener("click", e => e.stopPropagation());
       cb.addEventListener("change", () => {
         const tid = cb.dataset.dashCheckId;
         if (plan && activeDayObj) {
+          const wasDayDone = activeDayObj.tasks.length > 0 && activeDayObj.tasks.every(t => t.done);
           const target = activeDayObj.tasks.find(t => t.id === tid);
           if (target) target.done = cb.checked;
           savePlan(plan);
           renderStudyPlanTab();
+          renderDashboardDailyPlan();
+          const isDayNowDone = activeDayObj.tasks.length > 0 && activeDayObj.tasks.every(t => t.done);
+          if (cb.checked && isDayNowDone && !wasDayDone) {
+            const isFullPlanComplete = plan.days.every(d => d.tasks.length > 0 && d.tasks.every(t => t.done));
+            triggerDayCompleteIfNeeded(false, {
+              dayNumber: activeDayObj.day,
+              dayLabel: `Day ${activeDayObj.day}`,
+              totalTasks: activeDayObj.tasks.length,
+              isFullPlanComplete,
+              nextDayIndex: activeDayIdx + 1 < plan.days.length ? activeDayIdx + 1 : -1,
+              nextDayNumber: activeDayIdx + 1 < plan.days.length ? plan.days[activeDayIdx + 1].day : null
+            }, false);
+          }
         } else {
+          const wasDayDone = tasks.length > 0 && tasks.every(t => t.done);
           const updated = tasks.map(t => (t.id === tid ? { id: t.id, text: t.title, done: cb.checked } : { id: t.id, text: t.title, done: t.done }));
           localStorage.setItem(DAILY_PLAN_KEY, JSON.stringify(updated));
+          renderDashboardDailyPlan();
+          const isDayNowDone = updated.length > 0 && updated.every(t => t.done);
+          if (cb.checked && isDayNowDone && !wasDayDone) {
+            triggerDayCompleteIfNeeded(false, {
+              dayNumber: null,
+              dayLabel: "today",
+              totalTasks: updated.length,
+              isFullPlanComplete: false,
+              nextDayIndex: -1,
+              nextDayNumber: null
+            }, false);
+          }
         }
-        renderDashboardDailyPlan();
       });
     });
 
@@ -1462,7 +2238,12 @@
         if (e.target.closest(".sp-dash-check")) return;
         const tid = li.dataset.dashTaskId;
         const target = tasks.find(t => t.id === tid);
-        if (target) launchTask(target);
+        if (target) {
+          launchTask(target, {
+            source: plan && activeDayObj ? "plan" : "default",
+            dayIndex: activeDayIdx
+          });
+        }
       });
     });
   }
@@ -1926,18 +2707,33 @@
 
     container.querySelectorAll(".sp-task-check").forEach(cb => {
       cb.addEventListener("change", () => {
+        const wasDayDone = activeDay.tasks.length > 0 && activeDay.tasks.every(t => t.done);
         const target = activeDay.tasks.find(t => t.id === cb.dataset.taskId);
         if (target) target.done = cb.checked;
         savePlan(plan);
         renderStudyPlanTab();
         renderDashboardDailyPlan();
+        const isDayNowDone = activeDay.tasks.length > 0 && activeDay.tasks.every(t => t.done);
+        if (cb.checked && isDayNowDone && !wasDayDone) {
+          const isFullPlanComplete = plan.days.every(d => d.tasks.length > 0 && d.tasks.every(t => t.done));
+          triggerDayCompleteIfNeeded(false, {
+            dayNumber: activeDay.day,
+            dayLabel: `Day ${activeDay.day}`,
+            totalTasks: activeDay.tasks.length,
+            isFullPlanComplete,
+            nextDayIndex: selectedDayIndex + 1 < plan.days.length ? selectedDayIndex + 1 : -1,
+            nextDayNumber: selectedDayIndex + 1 < plan.days.length ? plan.days[selectedDayIndex + 1].day : null
+          }, false);
+        }
       });
     });
 
     container.querySelectorAll(".sp-launch-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         const target = activeDay.tasks.find(t => t.id === btn.dataset.launchId);
-        if (target) launchTask(target);
+        if (target) {
+          launchTask(target, { source: "plan", dayIndex: selectedDayIndex });
+        }
       });
     });
 
@@ -2097,9 +2893,14 @@
       });
     });
 
-    // Подписка на обновления из Profile
+    // Подписка на обновления из Profile и авто-завершение задач Study Plan
     window.addEventListener("sat:profile-updated", e => {
       syncPlanFromProfile(e.detail);
+    });
+    window.addEventListener("sat:session-completed", handleSessionCompleted);
+    window.addEventListener("sat:returned-to-menu", handleReturnedToMenu);
+    window.addEventListener("sat:vocab-activity", e => {
+      handleVocabActivity(e.detail);
     });
 
     const existing = loadPlan();

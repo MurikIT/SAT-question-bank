@@ -625,6 +625,9 @@
         winBanner.innerHTML = `<h3>Round Complete!</h3><p>Time: <strong>${elapsed.toFixed(1)}s</strong> · Best Combo: <strong>${combo}</strong></p>`;
       }
       renderDashboardVocabCard();
+      window.dispatchEvent(new CustomEvent("sat:vocab-activity", {
+        detail: { type: "match", elapsed, combo }
+      }));
     }
 
     function checkMatchSelection() {
@@ -761,6 +764,9 @@
         gameOverEl.innerHTML = `<h3>${escapeHtml(reasonText)}</h3><p>Final Score: <strong>${score}</strong> · Best: <strong>${localStorage.getItem(BLITZ_BEST_KEY) || score}</strong></p>`;
       }
       renderDashboardVocabCard();
+      window.dispatchEvent(new CustomEvent("sat:vocab-activity", {
+        detail: { type: "blitz", score }
+      }));
     }
 
     function nextQuestion() {
@@ -1026,6 +1032,12 @@
     }
     if (fcNext) {
       fcNext.addEventListener("click", () => {
+        const cur = fcDeck[fcIndex];
+        if (cur) {
+          window.dispatchEvent(new CustomEvent("sat:vocab-activity", {
+            detail: { type: "flashcard", wordId: cur.id }
+          }));
+        }
         if (fcIndex < fcDeck.length - 1) {
           fcIndex += 1;
           renderFlashcard();
@@ -1034,16 +1046,24 @@
     }
     if (fcLearn) {
       fcLearn.addEventListener("click", () => {
-        if (!fcDeck[fcIndex]) return;
-        setWordStatus(fcDeck[fcIndex].id, "learning");
+        const cur = fcDeck[fcIndex];
+        if (!cur) return;
+        setWordStatus(cur.id, "learning");
+        window.dispatchEvent(new CustomEvent("sat:vocab-activity", {
+          detail: { type: "flashcard", wordId: cur.id }
+        }));
         if (fcIndex < fcDeck.length - 1) fcIndex += 1;
         renderFlashcard();
       });
     }
     if (fcMaster) {
       fcMaster.addEventListener("click", () => {
-        if (!fcDeck[fcIndex]) return;
-        setWordStatus(fcDeck[fcIndex].id, "mastered");
+        const cur = fcDeck[fcIndex];
+        if (!cur) return;
+        setWordStatus(cur.id, "mastered");
+        window.dispatchEvent(new CustomEvent("sat:vocab-activity", {
+          detail: { type: "flashcard", wordId: cur.id }
+        }));
         if (fcIndex < fcDeck.length - 1) fcIndex += 1;
         renderFlashcard();
       });
