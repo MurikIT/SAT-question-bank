@@ -7,6 +7,7 @@
   const PLAN_STORAGE_KEY = "sat_custom_study_plan_v1";
   const DAILY_PLAN_KEY = "sat_daily_plan_v1";
   const PLAN_DRAFTS_KEY = "sat_study_plan_drafts_v1";
+  const DAY_LOCK_MIGRATION_KEY = "sat_sp_day_lock_migrated_v1";
   const PROFILE_STORAGE_KEY = "sat_profile_v1";
   const ACTIVE_TAB_KEY = "sat_active_tab_v1";
 
@@ -460,6 +461,116 @@
         background: #f0fdf4;
         border-color: #86efac;
         color: #166534;
+      }
+
+      .sp-day-pill.is-locked:not(.active) {
+        background: #f8fafc;
+        border-style: dashed;
+        border-color: #cbd5e1;
+        color: #64748b;
+        opacity: 0.85;
+      }
+
+      .sp-day-pill.is-active-day:not(.active):not(.is-complete) {
+        border-color: #60a5fa;
+        box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+      }
+
+      .sp-day-notice {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+        border-radius: 14px;
+        border: 1px solid #cbd5e1;
+        background: #f8fafc;
+        color: #334155;
+        font-size: 13px;
+        line-height: 1.45;
+      }
+
+      .sp-day-notice.is-future {
+        background: #f1f5f9;
+        border-style: dashed;
+        border-color: #94a3b8;
+        color: #475569;
+      }
+
+      .sp-day-notice-text {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        flex: 1;
+      }
+
+      .sp-switch-day-btn {
+        padding: 6px 13px;
+        border-radius: 10px;
+        border: 1px solid #2563eb;
+        background: #eff6ff;
+        color: #1d4ed8;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 0.15s, color 0.15s;
+      }
+
+      .sp-switch-day-btn:hover {
+        background: #2563eb;
+        color: #ffffff;
+      }
+
+      .sp-task-row.is-locked-row {
+        opacity: 0.68;
+      }
+
+      .sp-launch-btn.is-locked,
+      .sp-launch-btn:disabled {
+        background: #e2e8f0;
+        color: #64748b;
+        cursor: not-allowed;
+        transform: none;
+        filter: none;
+      }
+
+      body.dark-theme .sp-day-pill.is-locked:not(.active) {
+        background: #0f172a;
+        border-color: #334155;
+        color: #94a3b8;
+      }
+
+      body.dark-theme .sp-day-notice {
+        background: #1e293b;
+        border-color: #334155;
+        color: #cbd5e1;
+      }
+
+      body.dark-theme .sp-day-notice.is-future {
+        background: #0f172a;
+        border-color: #475569;
+        color: #94a3b8;
+      }
+
+      body.dark-theme .sp-switch-day-btn {
+        background: #172554;
+        border-color: #3b82f6;
+        color: #93c5fd;
+      }
+
+      body.dark-theme .sp-switch-day-btn:hover {
+        background: #2563eb;
+        color: #ffffff;
+      }
+
+      body.dark-theme .sp-launch-btn.is-locked,
+      body.dark-theme .sp-launch-btn:disabled {
+        background: #334155;
+        color: #94a3b8;
       }
 
       .sp-day-num {
@@ -1779,6 +1890,7 @@
     return {
       createdAt: startDate,
       syncedDayIndex: 0,
+      syncedForDate: startDate,
       prefs,
       days
     };
@@ -2017,50 +2129,60 @@
     return 1;
   }
 
+  function isFuturePlanDay(plan, dayIdx) {
+    if (!plan || !Array.isArray(plan.days) || !plan.days[dayIdx]) return false;
+    const dDate = plan.days[dayIdx].date;
+    if (!dDate) return false;
+    return String(dDate) > getTodayIso();
+  }
+
   function getActiveDayIndexForPlan(plan) {
     if (!plan || !Array.isArray(plan.days) || !plan.days.length) return -1;
     const todayIso = getTodayIso();
     const todayIdx = plan.days.findIndex(d => d.date === todayIso);
-    if (typeof plan.syncedDayIndex === "number" && plan.days[plan.syncedDayIndex]) {
+    const hasValidPin =
+      typeof plan.syncedDayIndex === "number" &&
+      Boolean(plan.days[plan.syncedDayIndex]) &&
+      !isFuturePlanDay(plan, plan.syncedDayIndex);
+
+    // Honor manual pin for today (or any pin when plan has no entry for todayIso)
+    if (hasValidPin && (todayIdx < 0 || plan.syncedForDate === todayIso)) {
       return plan.syncedDayIndex;
     }
-    return todayIdx >= 0 ? todayIdx : 0;
+    if (todayIdx >= 0) {
+      return todayIdx;
+    }
+    if (hasValidPin) {
+      return plan.syncedDayIndex;
+    }
+    return 0;
   }
 
-  function getOrderedDayIndices(plan) {
-    if (!plan || !Array.isArray(plan.days) || !plan.days.length) return [];
-    const activeIdx = getActiveDayIndexForPlan(plan);
-    const order = [];
-    for (let i = activeIdx; i < plan.days.length; i++) order.push(i);
-    for (let i = 0; i < activeIdx; i++) order.push(i);
-    return order;
-  }
-
+  // Strictly isolate auto-sync progress to the SINGLE current active day (never spill into Day 2 / future days)
   function collectOrderedUnfinishedEntries() {
     const plan = loadPlan();
     const entries = [];
     const seenIds = new Set();
 
     if (plan && Array.isArray(plan.days) && plan.days.length) {
-      if (activeTrackedTask && activeTrackedTask.source === "plan") {
-        const dIdx = activeTrackedTask.dayIndex;
-        const dObj = typeof dIdx === "number" ? plan.days[dIdx] : null;
-        const tObj = dObj ? (dObj.tasks || []).find(t => t.id === activeTrackedTask.taskId) : null;
+      const activeIdx = getActiveDayIndexForPlan(plan);
+      const dObj = activeIdx >= 0 ? plan.days[activeIdx] : null;
+      if (!dObj || !Array.isArray(dObj.tasks) || isFuturePlanDay(plan, activeIdx)) {
+        return entries;
+      }
+
+      if (activeTrackedTask && activeTrackedTask.source === "plan" && activeTrackedTask.dayIndex === activeIdx) {
+        const tObj = dObj.tasks.find(t => t.id === activeTrackedTask.taskId);
         if (tObj && !tObj.done) {
-          entries.push({ source: "plan", plan, dayIndex: dIdx, dayObj: dObj, task: tObj });
+          entries.push({ source: "plan", plan, dayIndex: activeIdx, dayObj: dObj, task: tObj });
           seenIds.add(tObj.id);
         }
       }
 
-      const dayOrder = getOrderedDayIndices(plan);
-      dayOrder.forEach(dIdx => {
-        const dObj = plan.days[dIdx];
-        if (!dObj || !Array.isArray(dObj.tasks)) return;
-        dObj.tasks.forEach(tObj => {
-          if (!tObj || tObj.done || seenIds.has(tObj.id)) return;
-          entries.push({ source: "plan", plan, dayIndex: dIdx, dayObj: dObj, task: tObj });
-          seenIds.add(tObj.id);
-        });
+      dObj.tasks.forEach(tObj => {
+        if (!tObj || tObj.done || seenIds.has(tObj.id)) return;
+        entries.push({ source: "plan", plan, dayIndex: activeIdx, dayObj: dObj, task: tObj });
+        seenIds.add(tObj.id);
       });
       return entries;
     }
@@ -2079,6 +2201,44 @@
       seenIds.add(tObj.id);
     });
     return entries;
+  }
+
+  // Remove any previously leaked auto-synced progress from future/non-active days
+  function cleanupLeakedNonActiveDrafts() {
+    const plan = loadPlan();
+    if (!plan || !Array.isArray(plan.days) || !plan.days.length) return;
+    const activeIdx = getActiveDayIndexForPlan(plan);
+    const alreadyMigrated = localStorage.getItem(DAY_LOCK_MIGRATION_KEY) === "1";
+
+    const drafts = loadTaskDrafts();
+    let changed = false;
+
+    plan.days.forEach((d, idx) => {
+      const isFuture = isFuturePlanDay(plan, idx);
+      const isOtherDay = idx !== activeIdx;
+      if (!isFuture && (!isOtherDay || alreadyMigrated)) return;
+
+      (d.tasks || []).forEach(t => {
+        if (!t || t.done || !(t.id in drafts)) return;
+        const rec = normalizeDraftRecord(drafts[t.id]);
+        if (isFuture) {
+          delete drafts[t.id];
+          changed = true;
+        } else if (isOtherDay && !alreadyMigrated && (!rec || !hasMeaningfulSession(rec.session))) {
+          delete drafts[t.id];
+          changed = true;
+        }
+      });
+    });
+
+    if (changed) {
+      saveTaskDrafts(drafts);
+    }
+    if (!alreadyMigrated) {
+      try {
+        localStorage.setItem(DAY_LOCK_MIGRATION_KEY, "1");
+      } catch (e) {}
+    }
   }
 
   function removeVocabTrackerBanner() {
@@ -2683,9 +2843,31 @@
     if (!task || !task.action) return;
     const act = task.action;
     const forceFresh = Boolean(context && context.forceFresh);
+    const planNow = loadPlan();
 
-    const source = context && context.source ? context.source : (loadPlan() ? "plan" : "default");
+    const source = context && context.source ? context.source : (planNow ? "plan" : "default");
     const dayIndex = context && typeof context.dayIndex === "number" ? context.dayIndex : selectedDayIndex;
+
+    if (source === "plan" && planNow) {
+      if (isFuturePlanDay(planNow, dayIndex)) {
+        const dDate = planNow.days[dayIndex]?.date;
+        showTaskToast(
+          "Day Locked",
+          `This task unlocks on ${dDate ? formatShortDate(dDate) : "its scheduled day"}. Practice today's active day first.`
+        );
+        return;
+      }
+      const activeIdx = getActiveDayIndexForPlan(planNow);
+      if (dayIndex !== activeIdx) {
+        const activeDayNum = planNow.days[activeIdx]?.day || 1;
+        const viewedDayNum = planNow.days[dayIndex]?.day || dayIndex + 1;
+        showTaskToast(
+          `Day ${activeDayNum} Is Active`,
+          `Click "Switch to Day ${viewedDayNum}" first if you want to work on Day ${viewedDayNum} today.`
+        );
+        return;
+      }
+    }
 
     if (forceFresh) {
       clearOnlyPausedSession(task.id);
@@ -2846,14 +3028,7 @@
     let footerMeta = "Click any task to start practicing";
 
     if (plan) {
-      const todayIdx = plan.days.findIndex(d => d.date === todayIso);
-      const dayIdx =
-        typeof plan.syncedDayIndex === "number" && plan.days[plan.syncedDayIndex]
-          ? plan.syncedDayIndex
-          : todayIdx >= 0
-          ? todayIdx
-          : 0;
-      activeDayIdx = plan.days[dayIdx] ? dayIdx : 0;
+      activeDayIdx = Math.max(0, getActiveDayIndexForPlan(plan));
       activeDayObj = plan.days[activeDayIdx] || plan.days[0];
       tasks = activeDayObj.tasks || [];
 
@@ -3265,9 +3440,9 @@
 
   function renderActivePlan(container, plan) {
     const todayIso = getTodayIso();
-    const todayIdx = plan.days.findIndex(d => d.date === todayIso);
+    const currentActiveDayIdx = getActiveDayIndexForPlan(plan);
     if (selectedDayIndex < 0 || selectedDayIndex >= plan.days.length) {
-      selectedDayIndex = todayIdx >= 0 ? todayIdx : 0;
+      selectedDayIndex = currentActiveDayIdx >= 0 ? currentActiveDayIdx : 0;
     }
 
     let totalTasks = 0;
@@ -3284,6 +3459,11 @@
 
     const pct = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
     const activeDay = plan.days[selectedDayIndex];
+    const currentActiveDayObj = plan.days[currentActiveDayIdx] || plan.days[0];
+    const isSelectedFuture = isFuturePlanDay(plan, selectedDayIndex);
+    const isSelectedCurrentActive = selectedDayIndex === currentActiveDayIdx;
+    const isSelectedBlocked = isSelectedFuture || !isSelectedCurrentActive;
+
     const dayMinutes = activeDay.tasks.reduce((sum, t) => sum + (t.minutes || 0), 0);
     const dayDone = activeDay.tasks.filter(t => t.done).length;
 
@@ -3301,29 +3481,64 @@
       .map((d, idx) => {
         const allDone = d.tasks.length > 0 && d.tasks.every(t => t.done);
         const isToday = d.date === todayIso;
+        const isFuture = isFuturePlanDay(plan, idx);
         const isActive = idx === selectedDayIndex;
+        const isActiveGoalDay = idx === currentActiveDayIdx;
+        const prefix = allDone ? "✓ " : isFuture ? "🔒 " : "";
         return `
-          <button type="button" class="sp-day-pill ${isActive ? "active" : ""} ${allDone ? "is-complete" : ""}" data-day-idx="${idx}">
-            <span class="sp-day-num">${allDone ? "✓ " : ""}Day ${d.day}</span>
+          <button type="button" class="sp-day-pill ${isActive ? "active" : ""} ${allDone ? "is-complete" : ""} ${isFuture ? "is-locked" : ""} ${isActiveGoalDay ? "is-active-day" : ""}" data-day-idx="${idx}">
+            <span class="sp-day-num">${prefix}Day ${d.day}</span>
             <span class="sp-day-meta">${isToday ? "Today" : formatShortDate(d.date)}</span>
           </button>
         `;
       })
       .join("");
 
+    const dayNoticeHtml = isSelectedFuture
+      ? `
+        <div class="sp-day-notice is-future">
+          <div class="sp-day-notice-text">
+            <span>🔒</span>
+            <span><strong>Locked until ${formatShortDate(activeDay.date)}.</strong> Progress today only counts toward <strong>Day ${currentActiveDayObj.day}</strong> so upcoming days stay untouched until their date arrives.</span>
+          </div>
+        </div>`
+      : !isSelectedCurrentActive
+      ? `
+        <div class="sp-day-notice">
+          <div class="sp-day-notice-text">
+            <span>ℹ️</span>
+            <span>Previewing <strong>Day ${activeDay.day}</strong>. Auto-progress currently tracks <strong>Day ${currentActiveDayObj.day}</strong> (active on Dashboard). Switch days if you want to work on Day ${activeDay.day}.</span>
+          </div>
+          <button type="button" id="sp-switch-day-btn" class="sp-switch-day-btn">Switch to Day ${activeDay.day}</button>
+        </div>`
+      : "";
+
     const tasksHtml = activeDay.tasks
       .map(t => {
-        const draft = !t.done ? getTaskDraft(t.id) : null;
-        const hasPausedSess = Boolean(draft && hasMeaningfulSession(draft.session));
+        const draft = !t.done && !isSelectedFuture ? getTaskDraft(t.id) : null;
+        const hasPausedSess = Boolean(draft && hasMeaningfulSession(draft.session) && isSelectedCurrentActive);
         const progTxt = draft ? formatDraftProgress(draft, t) : "";
         const progPct = draft ? getDraftPercent(draft, t) : 0;
-        const btnLabel = t.done ? "Redo" : draft ? `Continue (${progTxt})` : "Start";
+        const btnLabel = t.done
+          ? "Redo"
+          : isSelectedFuture
+          ? "Locked"
+          : !isSelectedCurrentActive
+          ? "Preview"
+          : draft
+          ? `Continue (${progTxt})`
+          : "Start";
         const statusCls = t.done ? "is-done" : draft ? "is-progress" : "";
-        const statusTitle = t.done ? "Completed automatically" : "Auto-completed as you practice";
+        const statusTitle = t.done
+          ? "Completed automatically"
+          : isSelectedFuture
+          ? `Unlocks on ${formatShortDate(activeDay.date)}`
+          : "Auto-completed as you practice";
+        const isDisabled = isSelectedBlocked && !t.done;
         return `
-        <div class="sp-task-row ${t.done ? "is-done" : ""} ${draft ? "is-in-progress" : ""}">
+        <div class="sp-task-row ${t.done ? "is-done" : ""} ${draft ? "is-in-progress" : ""} ${isSelectedBlocked && !t.done ? "is-locked-row" : ""}">
           <div class="sp-task-left">
-            <span class="sp-status-icon is-lg ${statusCls}" aria-hidden="true" title="${statusTitle}">${t.done ? "✓" : ""}</span>
+            <span class="sp-status-icon is-lg ${statusCls}" aria-hidden="true" title="${statusTitle}">${t.done ? "✓" : isSelectedFuture && !t.done ? "·" : ""}</span>
             <div class="sp-task-info">
               <div class="sp-task-badges">
                 <span class="sp-badge ${t.category}">${t.badge}</span>
@@ -3337,7 +3552,7 @@
           </div>
           <div class="sp-task-actions">
             ${hasPausedSess ? `<button type="button" class="sp-reset-draft-btn" data-reset-draft-id="${t.id}" title="Get a fresh set of questions for remaining progress" aria-label="Fresh questions">↺</button>` : ""}
-            <button type="button" class="sp-launch-btn ${draft ? "is-continue" : ""}" data-launch-id="${t.id}">
+            <button type="button" class="sp-launch-btn ${draft && !isSelectedBlocked ? "is-continue" : ""} ${isDisabled ? "is-locked" : ""}" data-launch-id="${t.id}" ${isDisabled ? "disabled" : ""}>
               ${btnLabel}
             </button>
           </div>
@@ -3346,6 +3561,12 @@
       })
       .join("");
 
+    const pinBtnLabel = isSelectedFuture
+      ? `Locked (${formatShortDate(activeDay.date)})`
+      : isSelectedCurrentActive
+      ? `✓ Active on Dashboard`
+      : `Pin Day ${activeDay.day} on Dashboard`;
+
     container.innerHTML = `
       <header class="page-header sp-header">
         <div>
@@ -3353,7 +3574,7 @@
           <p>${FOCUS_LABELS[plan.prefs?.focus] || "Balanced"} · ${targetLabel}${testMeta}</p>
         </div>
         <div class="sp-header-actions">
-          <button type="button" id="sp-sync-today-btn" class="secondary-btn">Pin Day ${activeDay.day} on Dashboard</button>
+          <button type="button" id="sp-sync-today-btn" class="secondary-btn" ${isSelectedFuture || isSelectedCurrentActive ? "disabled" : ""}>${pinBtnLabel}</button>
           <button type="button" id="sp-customize-btn" class="primary-btn">Customize Plan</button>
         </div>
       </header>
@@ -3389,11 +3610,13 @@
       <div class="sp-card">
         <div class="sp-day-header">
           <div>
-            <h2 class="sp-day-title">Day ${activeDay.day} · ${formatShortDate(activeDay.date)}${activeDay.date === todayIso ? " (Today)" : ""}</h2>
+            <h2 class="sp-day-title">Day ${activeDay.day} · ${formatShortDate(activeDay.date)}${activeDay.date === todayIso ? " (Today)" : isSelectedFuture ? " (Upcoming)" : ""}</h2>
             <div class="sp-day-sub">${dayDone} of ${activeDay.tasks.length} tasks done · Estimated time: ~${dayMinutes} min</div>
           </div>
           <span id="sp-sync-toast" class="sp-toast hidden">✓ Pinned on Dashboard</span>
         </div>
+
+        ${dayNoticeHtml}
 
         <div class="sp-tasks-list">
           ${tasksHtml}
@@ -3435,18 +3658,29 @@
       });
     }
 
+    const pinSelectedDayActive = () => {
+      if (isFuturePlanDay(plan, selectedDayIndex)) return;
+      plan.syncedDayIndex = selectedDayIndex;
+      plan.syncedForDate = getTodayIso();
+      savePlan(plan);
+      renderStudyPlanTab();
+      renderDashboardDailyPlan();
+      renderVocabTrackerBanner();
+      const toast = document.getElementById("sp-sync-toast");
+      if (toast) {
+        toast.classList.remove("hidden");
+        setTimeout(() => toast.classList.add("hidden"), 2200);
+      }
+    };
+
     const syncBtn = document.getElementById("sp-sync-today-btn");
     if (syncBtn) {
-      syncBtn.addEventListener("click", () => {
-        plan.syncedDayIndex = selectedDayIndex;
-        savePlan(plan);
-        renderDashboardDailyPlan();
-        const toast = document.getElementById("sp-sync-toast");
-        if (toast) {
-          toast.classList.remove("hidden");
-          setTimeout(() => toast.classList.add("hidden"), 2200);
-        }
-      });
+      syncBtn.addEventListener("click", pinSelectedDayActive);
+    }
+
+    const switchDayBtn = document.getElementById("sp-switch-day-btn");
+    if (switchDayBtn) {
+      switchDayBtn.addEventListener("click", pinSelectedDayActive);
     }
   }
 
@@ -3503,6 +3737,7 @@
 
     const rebuilt = generateStudyPlan(mergedPrefs, existing);
     rebuilt.syncedDayIndex = 0;
+    rebuilt.syncedForDate = getTodayIso();
     savePlan(rebuilt);
     selectedDayIndex = 0;
     window.__satPlanSyncedFromProfile = true;
@@ -3620,10 +3855,11 @@
     });
     window.addEventListener("pagehide", flushDraftOnLeave);
 
+    cleanupLeakedNonActiveDrafts();
     const existing = loadPlan();
     if (existing) {
-      const todayIdx = existing.days.findIndex(d => d.date === getTodayIso());
-      if (todayIdx >= 0) selectedDayIndex = todayIdx;
+      const activeIdx = getActiveDayIndexForPlan(existing);
+      if (activeIdx >= 0) selectedDayIndex = activeIdx;
     }
 
     // Если в URL передали ?tab=studyplan — открываем вкладку сразу
