@@ -7,6 +7,7 @@ let isPostTestReview = false;
 let summaryReviewFilter = "all";
 let activeModuleRun = null;
 let lastAdaptiveConfig = null;
+let isMissedSessionActive = false;
 
 let activeSection = "RW";
 let activeDomainFilter = "all";
@@ -1161,6 +1162,8 @@ function recordAttemptInHistory(q, isCorrect, fallbackIndex = 0) {
     updatedAt: 0
   };
 
+  const wasMissedBefore = Boolean(existing.everMissed || existing.lastResult === "wrong");
+
   existing.attempts += 1;
   if (isCorrect) {
     existing.correct += 1;
@@ -1176,6 +1179,20 @@ function recordAttemptInHistory(q, isCorrect, fallbackIndex = 0) {
 
   history.questions[key] = existing;
   saveHistory(history);
+
+  window.dispatchEvent(new CustomEvent("sat:question-solved", {
+    detail: {
+      questionId: getQuestionId(q, fallbackIndex),
+      stableKey: key,
+      section: existing.section,
+      domain: existing.domain,
+      difficulty: String(q.difficulty || "Medium").trim().toLowerCase(),
+      isCorrect: Boolean(isCorrect),
+      wasMissedBefore,
+      isMissedSession: Boolean(isMissedSessionActive),
+      isAdaptive: Boolean(activeModuleRun)
+    }
+  }));
 }
 
 function getQuestionHistoryRecord(q, fallbackIndex = 0) {
@@ -1810,6 +1827,7 @@ function startMissedQuestionsSession() {
 
   activeModuleRun = null;
   lastAdaptiveConfig = null;
+  isMissedSessionActive = true;
   filteredQuestions = shuffleArray(missedPool);
   currentIndex = 0;
   isPostTestReview = false;
@@ -2609,6 +2627,7 @@ function startSession({ keepTimerSession = false } = {}) {
 
   activeModuleRun = null;
   lastAdaptiveConfig = null;
+  isMissedSessionActive = false;
   filteredQuestions = sessionList;
   currentIndex = 0;
   isPostTestReview = false;
@@ -2924,6 +2943,7 @@ function startAdaptiveModule(config) {
     module2Total: 0
   };
   lastAdaptiveConfig = { ...config };
+  isMissedSessionActive = false;
 
   filteredQuestions = mod1Questions;
   currentIndex = 0;
@@ -3375,6 +3395,8 @@ function showSessionSummary() {
       section: activeSection,
       domain: activeDomainFilter,
       isAdaptive: Boolean(activeModuleRun),
+      totalModules: activeModuleRun ? activeModuleRun.totalModules : 0,
+      isMissedSession: Boolean(isMissedSessionActive),
       total: filteredQuestions.length,
       answered,
       correct,
@@ -3394,6 +3416,7 @@ function returnToMenu() {
   if (window.RefSheetModule && typeof window.RefSheetModule.close === 'function') window.RefSheetModule.close();
   isPostTestReview = false;
   activeModuleRun = null;
+  isMissedSessionActive = false;
   setPickerOpen(false);
   if (exitModal) exitModal.classList.add("hidden");
   if (moduleTransitionModal) moduleTransitionModal.classList.add("hidden");
@@ -3822,6 +3845,7 @@ function startCustomQuestionSession(questionsList, labelText, sectionOverride = 
 
   activeModuleRun = null;
   lastAdaptiveConfig = null;
+  isMissedSessionActive = false;
   activeSection = sectionOverride || getSectionFromQuestion(questionsList[0]);
   activeTimerSetting = "off";
   filteredQuestions = questionsList;
@@ -4156,6 +4180,7 @@ function exportActiveSessionDraft(forceWaitingModule2 = false) {
     checkedCount,
     totalCount,
     adaptive,
+    isMissedSession: Boolean(isMissedSessionActive),
     waitingForModule2: isWaitingM2
   };
 }
@@ -4202,6 +4227,7 @@ function resumeSessionDraft(draft) {
   activeDifficultyFilter = "all";
   activeTimerSetting = draft.timerSetting || "off";
   isPostTestReview = false;
+  isMissedSessionActive = Boolean(draft.isMissedSession);
   summaryReviewFilter = "all";
 
   Object.keys(sessionState).forEach(k => delete sessionState[k]);

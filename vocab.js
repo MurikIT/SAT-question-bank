@@ -63,6 +63,7 @@
 
   function setWordStatus(wordId, nextStatus) {
     const map = loadProgress();
+    const prevStatus = map[wordId] || "new";
     if (!nextStatus || nextStatus === "new") {
       delete map[wordId];
     } else {
@@ -72,6 +73,11 @@
     renderVocabTab();
     if (zoomModalOpen && zoomCurrentWordId === wordId) {
       renderZoomModalContent();
+    }
+    if ((nextStatus === "learning" || nextStatus === "mastered") && prevStatus !== nextStatus) {
+      window.dispatchEvent(new CustomEvent("sat:vocab-activity", {
+        detail: { type: "word", wordId: String(wordId), status: nextStatus, source: "bank" }
+      }));
     }
   }
 
@@ -643,11 +649,15 @@
         dBtn.classList.add("matched");
         wBtn.disabled = true;
         dBtn.disabled = true;
+        const matchedWordId = selectedWordId;
         matchedCount += 1;
         combo += 1;
         if (comboEl) comboEl.textContent = String(combo);
         selectedWordId = null;
         selectedDefId = null;
+        window.dispatchEvent(new CustomEvent("sat:vocab-activity", {
+          detail: { type: "word", wordId: String(matchedWordId), source: "match" }
+        }));
         finishMatchIfDone();
       } else {
         combo = 0;
@@ -730,6 +740,7 @@
     let lives = 3;
     let score = 0;
     let streak = 0;
+    let answeredCount = 0;
     let locked = false;
 
     const timerEl = document.getElementById("blitz-timer");
@@ -765,7 +776,7 @@
       }
       renderDashboardVocabCard();
       window.dispatchEvent(new CustomEvent("sat:vocab-activity", {
-        detail: { type: "blitz", score }
+        detail: { type: "blitz", score, answeredCount }
       }));
     }
 
@@ -798,6 +809,10 @@
             locked = true;
             const pickedId = btn.dataset.blitzAns;
             const isCorrect = pickedId === target.id;
+            answeredCount += 1;
+            window.dispatchEvent(new CustomEvent("sat:vocab-activity", {
+              detail: { type: "word", wordId: String(target.id), source: "blitz", isCorrect }
+            }));
 
             optionsEl.querySelectorAll("[data-blitz-ans]").forEach(b => {
               b.disabled = true;
