@@ -2405,6 +2405,7 @@ function loadQuestion(index, opts = {}) {
       const valSpan = previewRow.querySelector(".spr-preview-val");
       if (valSpan) valSpan.textContent = st.textAnswer || "—";
       checkBtn.disabled = st.textAnswer === "";
+      emitSessionProgress(false);
     };
 
     inp.addEventListener("keydown", e => {
@@ -2474,6 +2475,7 @@ function loadQuestion(index, opts = {}) {
             b.classList.toggle("selected", i === idx);
           });
           checkBtn.disabled = false;
+          emitSessionProgress(false);
         };
       }
 
@@ -2546,6 +2548,7 @@ function loadQuestion(index, opts = {}) {
 
   renderQuestionSquares();
   renderAllMath();
+  emitSessionProgress(false);
 }
 
 function buildRandomizedSession(section, domain, difficulty, rawCount) {
@@ -3001,6 +3004,7 @@ function finishModule1() {
     }
   });
 
+  emitSessionProgress(true, true);
   if (moduleTransitionModal) {
     if (modTransPill) modTransPill.textContent = "Module 1 Complete";
     if (modTransTitle) modTransTitle.textContent = "Ready for Adaptive Module 2?";
@@ -3366,6 +3370,9 @@ function showSessionSummary() {
 }
 
 function returnToMenu() {
+  if (testScreen && !testScreen.classList.contains("hidden") && !isPostTestReview) {
+    emitSessionProgress(true);
+  }
   stopTimer();
   if (window.DesmosModule && typeof window.DesmosModule.close === 'function') window.DesmosModule.close();
   if (window.RefSheetModule && typeof window.RefSheetModule.close === 'function') window.RefSheetModule.close();
@@ -3428,6 +3435,20 @@ function initEvents() {
         return;
       }
       if (exitModal) {
+        const titleEl = document.getElementById("exit-modal-title");
+        const descEl = exitModal.querySelector("p");
+        const isPlanTask = Boolean(window.__satIsStudyPlanTaskActive);
+        if (titleEl) {
+          titleEl.textContent = isPlanTask ? "Pause Study Plan task?" : "Leave current session?";
+        }
+        if (descEl) {
+          descEl.textContent = isPlanTask
+            ? "Your progress in this task will be saved automatically. You can continue from this exact question anytime."
+            : "Your current progress in this session will be reset if you return to the menu.";
+        }
+        if (confirmExitBtn) {
+          confirmExitBtn.textContent = isPlanTask ? "Save & Exit" : "Exit to Menu";
+        }
         exitModal.classList.remove("hidden");
       } else {
         returnToMenu();
@@ -3456,6 +3477,7 @@ function initEvents() {
       sessionState[qId].flagged = !sessionState[qId].flagged;
       updateFlagButtonUI(qId);
       renderQuestionSquares();
+      emitSessionProgress(false);
     };
   }
 
@@ -3947,6 +3969,307 @@ window.startMissedQuestionsSession = startMissedQuestionsSession;
 window.startUnsolvedQuestionsSession = startUnsolvedQuestionsSession;
 window.startHardestDrillsSession = startHardestDrillsSession;
 window.startTopicQuickSession = startTopicQuickSession;
+function countAnsweredInQuestionList(list) {
+  if (!Array.isArray(list) || !list.length) return 0;
+  let count = 0;
+  list.forEach((q, idx) => {
+    const qId = getQuestionId(q, idx);
+    const st = sessionState[qId];
+    if (!st) return;
+    const hasOpts = Array.isArray(q.options) && q.options.length > 0;
+    const hasAns = hasOpts
+      ? st.selectedIndex !== null && st.selectedIndex !== undefined
+      : Boolean(st.textAnswer && String(st.textAnswer).trim() !== "");
+    if (st.checked || hasAns) count += 1;
+  });
+  return count;
+}
+
+function exportActiveSessionDraft(forceWaitingModule2 = false) {
+  if (!filteredQuestions.length || isPostTestReview) return null;
+  if (!testScreen || testScreen.classList.contains("hidden")) return null;
+
+  const isWaitingM2 =
+    Boolean(forceWaitingModule2) ||
+    Boolean(moduleTransitionModal && !moduleTransitionModal.classList.contains("hidden"));
+
+  const questionIds = filteredQuestions.map((q, idx) => getQuestionId(q, idx));
+  const idsToSave = new Set(questionIds);
+
+  let adaptive = null;
+  let answeredCount = 0;
+  let totalCount = filteredQuestions.length;
+
+  if (activeModuleRun) {
+    const m1List = Array.isArray(activeModuleRun.module1Questions) ? activeModuleRun.module1Questions : [];
+    const m2List = Array.isArray(activeModuleRun.module2Questions) ? activeModuleRun.module2Questions : [];
+    const m1Ids = m1List.map((q, idx) => getQuestionId(q, idx));
+    const m2Ids = m2List.map((q, idx) => getQuestionId(q, idx));
+    m1Ids.forEach(id => idsToSave.add(id));
+    m2Ids.forEach(id => idsToSave.add(id));
+
+    adaptive = {
+      section: activeModuleRun.section,
+      domains: activeModuleRun.domains,
+      countPerModule: activeModuleRun.countPerModule,
+      timerSeconds: activeModuleRun.timerSeconds,
+      mode: activeModuleRun.mode,
+      seed: activeModuleRun.seed,
+      totalModules: activeModuleRun.totalModules,
+      selectedModule: activeModuleRun.selectedModule,
+      title: activeModuleRun.title,
+      stage: activeModuleRun.stage,
+      module2Track: activeModuleRun.module2Track,
+      module1Ids: m1Ids,
+      module2Ids: m2Ids,
+      module1Correct: activeModuleRun.module1Correct,
+      module1Total: activeModuleRun.module1Total,
+      module2Correct: activeModuleRun.module2Correct,
+      module2Total: activeModuleRun.module2Total
+    };
+
+    if (activeModuleRun.totalModules === 2) {
+      const m2Planned = m2List.length || activeModuleRun.countPerModule || m1List.length;
+      totalCount = m1List.length + m2Planned;
+      if (isWaitingM2) {
+        answeredCount = m1List.length;
+      } else if (activeModuleRun.stage === 2) {
+        answeredCount = m1List.length + countAnsweredInQuestionList(m2List);
+      } else {
+        answeredCount = countAnsweredInQuestionList(m1List);
+      }
+    } else {
+      totalCount = m1List.length;
+      answeredCount = countAnsweredInQuestionList(m1List);
+    }
+  } else {
+    answeredCount = countAnsweredInQuestionList(filteredQuestions);
+    totalCount = filteredQuestions.length;
+  }
+
+  const compactState = {};
+  idsToSave.forEach(qId => {
+    const st = sessionState[qId];
+    if (!st) return;
+    const entry = {
+      selectedIndex: st.selectedIndex !== undefined ? st.selectedIndex : null,
+      textAnswer: st.textAnswer || "",
+      checked: Boolean(st.checked),
+      isCorrect: Boolean(st.isCorrect),
+      flagged: Boolean(st.flagged),
+      recordedInHistory: Boolean(st.recordedInHistory)
+    };
+    if (Array.isArray(st.eliminated) && st.eliminated.length) {
+      entry.eliminated = st.eliminated.slice();
+    }
+    compactState[qId] = entry;
+  });
+
+  return {
+    kind: "session",
+    updatedAt: Date.now(),
+    section: activeSection,
+    domain: activeDomainFilter,
+    labelText: sectionLabel ? sectionLabel.textContent : "",
+    timerSetting: activeTimerSetting,
+    remainingSeconds: Math.max(0, Number(remainingSeconds) || 0),
+    currentIndex: Math.max(0, Math.min(currentIndex, Math.max(0, filteredQuestions.length - 1))),
+    questionIds,
+    sessionState: compactState,
+    answeredCount,
+    totalCount,
+    adaptive,
+    waitingForModule2: isWaitingM2
+  };
+}
+
+function emitSessionProgress(immediate = false, forceWaitingModule2 = false) {
+  if (!window.__satIsStudyPlanTaskActive) return;
+  const draft = exportActiveSessionDraft(forceWaitingModule2);
+  if (!draft) return;
+  window.dispatchEvent(new CustomEvent("sat:session-progress", {
+    detail: { draft, immediate: Boolean(immediate) }
+  }));
+}
+
+function resumeSessionDraft(draft) {
+  if (!draft || draft.kind !== "session" || !Array.isArray(draft.questionIds) || !draft.questionIds.length) {
+    return false;
+  }
+  if (!allQuestions.length) {
+    if (filterStatus) {
+      filterStatus.textContent = "Loading question bank... please click Continue again in a moment.";
+      filterStatus.classList.remove("hidden");
+    }
+    return "loading";
+  }
+
+  const byId = new Map();
+  allQuestions.forEach((q, idx) => {
+    const qId = getQuestionId(q, idx);
+    if (!byId.has(qId)) byId.set(qId, q);
+  });
+
+  const resolveList = ids => (Array.isArray(ids) ? ids.map(id => byId.get(String(id))).filter(Boolean) : []);
+
+  let restoredQuestions = resolveList(draft.questionIds);
+  if (!restoredQuestions.length) return false;
+
+  if (filterStatus) {
+    filterStatus.classList.add("hidden");
+    filterStatus.textContent = "";
+  }
+
+  activeSection = draft.section === "Math" ? "Math" : "RW";
+  activeDomainFilter = draft.domain || "all";
+  activeDifficultyFilter = "all";
+  activeTimerSetting = draft.timerSetting || "off";
+  isPostTestReview = false;
+  summaryReviewFilter = "all";
+
+  Object.keys(sessionState).forEach(k => delete sessionState[k]);
+  const savedState = draft.sessionState && typeof draft.sessionState === "object" ? draft.sessionState : {};
+
+  const hydrateStateForList = list => {
+    list.forEach((q, idx) => {
+      const qId = getQuestionId(q, idx);
+      const s = savedState[qId] || {};
+      sessionState[qId] = {
+        selectedIndex: s.selectedIndex !== undefined ? s.selectedIndex : null,
+        textAnswer: s.textAnswer || "",
+        checked: Boolean(s.checked),
+        isCorrect: Boolean(s.isCorrect),
+        flagged: Boolean(s.flagged),
+        recordedInHistory: Boolean(s.recordedInHistory),
+        eliminated: Array.isArray(s.eliminated) ? s.eliminated.slice() : []
+      };
+    });
+  };
+
+  let targetIndex = Math.max(0, Number(draft.currentIndex) || 0);
+  let targetTimerSec = Number(draft.remainingSeconds);
+
+  if (draft.adaptive) {
+    const ad = draft.adaptive;
+    const m1 = resolveList(ad.module1Ids);
+    const m2 = resolveList(ad.module2Ids);
+    if (!m1.length) return false;
+
+    hydrateStateForList(m1);
+    if (m2.length) hydrateStateForList(m2);
+
+    const enteringM2 = Boolean(draft.waitingForModule2 && m2.length);
+    const stage = enteringM2 ? 2 : (ad.stage === 2 && m2.length ? 2 : 1);
+
+    activeModuleRun = {
+      section: ad.section === "Math" ? "Math" : "RW",
+      domains: Array.isArray(ad.domains) ? ad.domains : null,
+      countPerModule: Number(ad.countPerModule) || m1.length,
+      timerSeconds: Number(ad.timerSeconds) || (activeSection === "Math" ? 2100 : 1920),
+      mode: ad.mode === "preset" ? "preset" : "random",
+      seed: ad.seed || null,
+      totalModules: ad.totalModules === 1 ? 1 : 2,
+      selectedModule: ad.selectedModule || (ad.totalModules === 1 ? "m1" : "both"),
+      title: ad.title || "Adaptive Practice Module",
+      stage,
+      module2Track: ad.module2Track || null,
+      module1Questions: m1,
+      module2Questions: m2,
+      module1Correct: Number(ad.module1Correct) || 0,
+      module1Total: Number(ad.module1Total) || m1.length,
+      module2Correct: Number(ad.module2Correct) || 0,
+      module2Total: Number(ad.module2Total) || m2.length
+    };
+    lastAdaptiveConfig = {
+      section: activeModuleRun.section,
+      domains: activeModuleRun.domains,
+      countPerModule: activeModuleRun.countPerModule,
+      timerSeconds: activeModuleRun.timerSeconds,
+      mode: activeModuleRun.mode,
+      seed: activeModuleRun.seed,
+      totalModules: activeModuleRun.totalModules,
+      selectedModule: activeModuleRun.selectedModule,
+      title: activeModuleRun.title
+    };
+
+    filteredQuestions = stage === 2 ? m2 : m1;
+    if (enteringM2) {
+      targetIndex = 0;
+      targetTimerSec = activeModuleRun.timerSeconds;
+    } else {
+      targetIndex = Math.max(0, Math.min(targetIndex, filteredQuestions.length - 1));
+    }
+
+    if (sectionLabel) {
+      sectionLabel.textContent =
+        stage === 2
+          ? `${activeModuleRun.title} · Module 2`
+          : activeModuleRun.selectedModule === "m2"
+          ? `${activeModuleRun.title} · Module 2`
+          : `${activeModuleRun.title} · Module 1`;
+    }
+    activeTimerSetting = String(activeModuleRun.timerSeconds);
+  } else {
+    activeModuleRun = null;
+    lastAdaptiveConfig = null;
+    filteredQuestions = restoredQuestions;
+    hydrateStateForList(filteredQuestions);
+
+    targetIndex = Math.max(0, Math.min(targetIndex, filteredQuestions.length - 1));
+    // If the student already checked the question they were on before exiting, jump straight to the next unchecked question
+    const curQId = getQuestionId(filteredQuestions[targetIndex], targetIndex);
+    if (sessionState[curQId] && sessionState[curQId].checked) {
+      let nextUnchecked = -1;
+      for (let i = targetIndex + 1; i < filteredQuestions.length; i++) {
+        const qid = getQuestionId(filteredQuestions[i], i);
+        if (!sessionState[qid] || !sessionState[qid].checked) {
+          nextUnchecked = i;
+          break;
+        }
+      }
+      if (nextUnchecked === -1) {
+        for (let i = 0; i < targetIndex; i++) {
+          const qid = getQuestionId(filteredQuestions[i], i);
+          if (!sessionState[qid] || !sessionState[qid].checked) {
+            nextUnchecked = i;
+            break;
+          }
+        }
+      }
+      if (nextUnchecked !== -1) targetIndex = nextUnchecked;
+    }
+
+    if (sectionLabel) {
+      sectionLabel.textContent = draft.labelText || (activeSection === "Math" ? "Math" : "Reading & Writing");
+    }
+  }
+
+  currentIndex = targetIndex;
+
+  const setupScreen = document.getElementById("section-setup-screen");
+  if (setupScreen) setupScreen.classList.add("hidden");
+  if (moduleTransitionModal) moduleTransitionModal.classList.add("hidden");
+  if (exitModal) exitModal.classList.add("hidden");
+  menuScreen.classList.add("hidden");
+  summaryScreen.classList.add("hidden");
+  testScreen.classList.remove("hidden");
+  setPickerOpen(false);
+
+  if (activeTimerSetting && activeTimerSetting !== "off") {
+    const fallbackSec = Number(activeTimerSetting) || 0;
+    remainingSeconds = targetTimerSec > 0 ? Math.min(targetTimerSec, fallbackSec || targetTimerSec) : fallbackSec;
+    isTimerPaused = false;
+    configureTimerForQuestion(false);
+  } else {
+    configureTimerForQuestion(true);
+  }
+
+  loadQuestion(currentIndex);
+  return true;
+}
+
 window.openQuestionById = openQuestionById;
+window.exportActiveSessionDraft = exportActiveSessionDraft;
+window.resumeSessionDraft = resumeSessionDraft;
 
 window.addEventListener("DOMContentLoaded", initApp);

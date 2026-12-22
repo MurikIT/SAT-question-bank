@@ -6,6 +6,7 @@
 (function () {
   const PLAN_STORAGE_KEY = "sat_custom_study_plan_v1";
   const DAILY_PLAN_KEY = "sat_daily_plan_v1";
+  const PLAN_DRAFTS_KEY = "sat_study_plan_drafts_v1";
   const PROFILE_STORAGE_KEY = "sat_profile_v1";
   const ACTIVE_TAB_KEY = "sat_active_tab_v1";
 
@@ -1097,6 +1098,95 @@
         background: #1e293b;
         border-color: #334155;
       }
+      /* In-progress Save & Resume styles for Study Plan & Dashboard */
+      .sp-task-row.is-in-progress {
+        background: #fffbeb;
+        border-color: #fde68a;
+      }
+      .sp-badge.in-progress {
+        background: #fef3c7;
+        color: #b45309;
+      }
+      .sp-task-mini-progress {
+        margin-top: 7px;
+        height: 5px;
+        width: min(240px, 100%);
+        border-radius: 999px;
+        background: #e2e8f0;
+        overflow: hidden;
+      }
+      .sp-task-mini-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #f59e0b 0%, #2563eb 100%);
+        transition: width 0.25s ease;
+      }
+      .sp-task-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .sp-launch-btn.is-continue,
+      #daily-plan-list .daily-plan-item.is-in-progress .sp-dash-go {
+        background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+        color: #ffffff;
+      }
+      .sp-reset-draft-btn {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #475569;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+      }
+      .sp-reset-draft-btn:hover {
+        background: #fee2e2;
+        border-color: #fca5a5;
+        color: #b91c1c;
+      }
+      #daily-plan-list .daily-plan-item.is-in-progress {
+        border-color: #fcd34d;
+        background: #fffbeb;
+      }
+      body.dark-theme .sp-task-row.is-in-progress,
+      body.dark-theme #daily-plan-list .daily-plan-item.is-in-progress {
+        background: #271f0f;
+        border-color: #92400e;
+      }
+      body.dark-theme .sp-badge.in-progress {
+        background: #78350f;
+        color: #fde68a;
+      }
+      body.dark-theme .sp-task-mini-progress {
+        background: #334155;
+      }
+      body.dark-theme .sp-reset-draft-btn {
+        background: #1e293b;
+        border-color: #334155;
+        color: #cbd5e1;
+      }
+      body.dark-theme .sp-reset-draft-btn:hover {
+        background: #7f1d1d;
+        border-color: #ef4444;
+        color: #fee2e2;
+      }
+      @media (max-width: 860px) {
+        .sp-task-actions {
+          width: 100%;
+        }
+        .sp-task-actions .sp-launch-btn {
+          flex: 1;
+        }
+      }
       @media (max-width: 560px) {
         .sp-floating-toast {
           top: 12px;
@@ -1636,10 +1726,115 @@
     };
   }
 
-  /* ---------- 5. Авто-отметка задач, уведомления и поздравление за день ---------- */
+  /* ---------- 5. Сохранение прогресса (Save & Resume), авто-отметка и поздравление ---------- */
   let activeTrackedTask = null;
   let pendingDayCelebration = null;
   let toastDismissTimer = null;
+  let draftSaveDebounceTimer = null;
+  let pendingResumeTaskOnLoad = null;
+
+  function loadTaskDrafts() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(PLAN_DRAFTS_KEY) || "{}");
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed;
+      }
+    } catch (e) {}
+    return {};
+  }
+
+  function saveTaskDrafts(map) {
+    try {
+      const clean = {};
+      const now = Date.now();
+      const maxAgeMs = 30 * 24 * 60 * 60 * 1000;
+      Object.entries(map || {}).forEach(([k, v]) => {
+        if (!v || typeof v !== "object") return;
+        if (v.updatedAt && now - v.updatedAt > maxAgeMs) return;
+        clean[k] = v;
+      });
+      localStorage.setItem(PLAN_DRAFTS_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
+
+  function getTaskDraft(taskId) {
+    if (!taskId) return null;
+    const drafts = loadTaskDrafts();
+    const d = drafts[taskId];
+    if (!d || typeof d !== "object") return null;
+    if (d.kind === "session") {
+      if (!Array.isArray(d.questionIds) || !d.questionIds.length) return null;
+      const hasProgress =
+        (Number(d.answeredCount) || 0) > 0 ||
+        (Number(d.currentIndex) || 0) > 0 ||
+        Boolean(d.waitingForModule2) ||
+        Boolean(d.adaptive && d.adaptive.stage === 2);
+      return hasProgress ? d : null;
+    }
+    if (d.kind === "vocab") {
+      return (Number(d.progressCount) || 0) > 0 ? d : null;
+    }
+    return null;
+  }
+
+  function setTaskDraft(taskId, draftObj) {
+    if (!taskId || !draftObj) return;
+    const drafts = loadTaskDrafts();
+    drafts[taskId] = { ...draftObj, updatedAt: Date.now() };
+    saveTaskDrafts(drafts);
+  }
+
+  function clearTaskDraft(taskId) {
+    if (!taskId) return;
+    const drafts = loadTaskDrafts();
+    if (taskId in drafts) {
+      delete drafts[taskId];
+      saveTaskDrafts(drafts);
+    }
+  }
+
+  function formatDraftProgress(draft) {
+    if (!draft) return "";
+    if (draft.kind === "vocab") {
+      const cur = Number(draft.progressCount) || 0;
+      const tot = Math.max(1, Number(draft.targetCount) || 1);
+      return `${Math.min(cur, tot)}/${tot}`;
+    }
+    const cur = Number(draft.answeredCount) || 0;
+    const tot = Math.max(1, Number(draft.totalCount) || (draft.questionIds ? draft.questionIds.length : 1));
+    return `${Math.min(cur, tot)}/${tot}`;
+  }
+
+  function getDraftPercent(draft) {
+    if (!draft) return 0;
+    if (draft.kind === "vocab") {
+      const cur = Number(draft.progressCount) || 0;
+      const tot = Math.max(1, Number(draft.targetCount) || 1);
+      return Math.min(100, Math.round((cur / tot) * 100));
+    }
+    const cur = Number(draft.answeredCount) || 0;
+    const tot = Math.max(1, Number(draft.totalCount) || (draft.questionIds ? draft.questionIds.length : 1));
+    return Math.min(100, Math.round((cur / tot) * 100));
+  }
+
+  function setActiveTrackedTask(taskObj) {
+    activeTrackedTask = taskObj || null;
+    window.__satIsStudyPlanTaskActive = Boolean(
+      activeTrackedTask && activeTrackedTask.actionType !== "vocab"
+    );
+  }
+
+  function persistActiveSessionDraft(draft) {
+    if (!activeTrackedTask || activeTrackedTask.actionType === "vocab") return;
+    if (!draft || draft.kind !== "session") return;
+    const hasProgress =
+      (Number(draft.answeredCount) || 0) > 0 ||
+      (Number(draft.currentIndex) || 0) > 0 ||
+      Boolean(draft.waitingForModule2) ||
+      Boolean(draft.adaptive && draft.adaptive.stage === 2);
+    if (!hasProgress) return;
+    setTaskDraft(activeTrackedTask.taskId, draft);
+  }
 
   function resolveVocabTargetCount(task) {
     const act = task && task.action ? task.action : {};
@@ -1711,7 +1906,7 @@
     const closeBtn = document.getElementById("sp-vt-close-btn");
     if (closeBtn) {
       closeBtn.addEventListener("click", () => {
-        activeTrackedTask = null;
+        setActiveTrackedTask(null);
         removeVocabTrackerBanner();
       });
     }
@@ -1848,6 +2043,7 @@
 
   function completeTrackedTask(tracked) {
     if (!tracked || !tracked.taskId) return;
+    clearTaskDraft(tracked.taskId);
 
     if (tracked.source === "plan") {
       const plan = loadPlan();
@@ -1937,19 +2133,67 @@
     }
   }
 
+  function handleSessionProgress(detail) {
+    if (!activeTrackedTask || activeTrackedTask.actionType === "vocab") return;
+    if (!detail || !detail.draft) return;
+
+    if (draftSaveDebounceTimer) {
+      clearTimeout(draftSaveDebounceTimer);
+      draftSaveDebounceTimer = null;
+    }
+
+    if (detail.immediate) {
+      persistActiveSessionDraft(detail.draft);
+    } else {
+      const draftCopy = detail.draft;
+      draftSaveDebounceTimer = setTimeout(() => {
+        draftSaveDebounceTimer = null;
+        persistActiveSessionDraft(draftCopy);
+      }, 220);
+    }
+  }
+
   function handleSessionCompleted() {
+    if (draftSaveDebounceTimer) {
+      clearTimeout(draftSaveDebounceTimer);
+      draftSaveDebounceTimer = null;
+    }
     if (!activeTrackedTask) return;
     if (activeTrackedTask.actionType === "vocab") return;
     const finished = activeTrackedTask;
-    activeTrackedTask = null;
+    setActiveTrackedTask(null);
     completeTrackedTask(finished);
   }
 
   function handleReturnedToMenu() {
-    if (activeTrackedTask && activeTrackedTask.actionType !== "vocab") {
-      // User exited test or setup early without completing
-      activeTrackedTask = null;
+    if (draftSaveDebounceTimer) {
+      clearTimeout(draftSaveDebounceTimer);
+      draftSaveDebounceTimer = null;
     }
+    let hadPausedTask = false;
+    let pausedSummary = null;
+    if (activeTrackedTask && activeTrackedTask.actionType !== "vocab") {
+      const savedDraft = getTaskDraft(activeTrackedTask.taskId);
+      if (savedDraft) {
+        hadPausedTask = true;
+        pausedSummary = {
+          title: activeTrackedTask.title,
+          progress: formatDraftProgress(savedDraft)
+        };
+      }
+      setActiveTrackedTask(null);
+    }
+
+    renderStudyPlanTab();
+    renderDashboardDailyPlan();
+
+    if (hadPausedTask && pausedSummary) {
+      showTaskToast(
+        "Progress Saved",
+        `${pausedSummary.title} (${pausedSummary.progress}) — click Continue anytime to resume.`
+      );
+    }
+
     if (pendingDayCelebration) {
       const info = pendingDayCelebration;
       pendingDayCelebration = null;
@@ -1979,22 +2223,38 @@
     if (activeTrackedTask.progressCount >= activeTrackedTask.targetCount) {
       renderVocabTrackerBanner(true);
       const finished = activeTrackedTask;
-      activeTrackedTask = null;
+      setActiveTrackedTask(null);
       completeTrackedTask(finished);
       setTimeout(removeVocabTrackerBanner, 2200);
     } else {
+      setTaskDraft(activeTrackedTask.taskId, {
+        kind: "vocab",
+        vocabMode: mode,
+        targetCount: activeTrackedTask.targetCount,
+        progressCount: activeTrackedTask.progressCount,
+        seenWordIds: Array.from(activeTrackedTask.seenWordIds)
+      });
       renderVocabTrackerBanner(false);
+      renderStudyPlanTab();
+      renderDashboardDailyPlan();
     }
   }
 
   function launchTask(task, context = null) {
     if (!task || !task.action) return;
     const act = task.action;
+    const forceFresh = Boolean(context && context.forceFresh);
 
     const source = context && context.source ? context.source : (loadPlan() ? "plan" : "default");
     const dayIndex = context && typeof context.dayIndex === "number" ? context.dayIndex : selectedDayIndex;
 
-    activeTrackedTask = {
+    if (forceFresh) {
+      clearTaskDraft(task.id);
+    }
+
+    const existingDraft = !task.done && !forceFresh ? getTaskDraft(task.id) : null;
+
+    const tracker = {
       taskId: task.id,
       title: task.title || "Study Plan Task",
       source,
@@ -2005,6 +2265,42 @@
       progressCount: 0,
       seenWordIds: new Set()
     };
+
+    // Resume saved non-vocab session draft if available
+    if (
+      act.type !== "vocab" &&
+      existingDraft &&
+      existingDraft.kind === "session" &&
+      typeof window.resumeSessionDraft === "function"
+    ) {
+      setActiveTrackedTask(tracker);
+      removeVocabTrackerBanner();
+      const resumed = window.resumeSessionDraft(existingDraft);
+      if (resumed === true) {
+        pendingResumeTaskOnLoad = null;
+        return;
+      }
+      if (resumed === "loading") {
+        setActiveTrackedTask(null);
+        pendingResumeTaskOnLoad = { task, context };
+        return;
+      }
+      // Stale/unresolvable draft: clear and start fresh
+      clearTaskDraft(task.id);
+    }
+
+    // Restore vocab progress if available
+    if (act.type === "vocab" && existingDraft && existingDraft.kind === "vocab") {
+      tracker.progressCount = Math.min(
+        tracker.targetCount,
+        Number(existingDraft.progressCount) || 0
+      );
+      if (Array.isArray(existingDraft.seenWordIds)) {
+        tracker.seenWordIds = new Set(existingDraft.seenWordIds.map(String));
+      }
+    }
+
+    setActiveTrackedTask(tracker);
     removeVocabTrackerBanner();
 
     if (act.type === "module" && typeof window.startAdaptiveModule === "function") {
@@ -2149,19 +2445,22 @@
     }
 
     listEl.innerHTML = tasks
-      .map(
-        t => `
-        <li class="daily-plan-item sp-dash-item ${t.done ? "done" : ""}" data-dash-task-id="${t.id}" title="Click to start">
+      .map(t => {
+        const draft = !t.done ? getTaskDraft(t.id) : null;
+        const progTxt = draft ? formatDraftProgress(draft) : "";
+        const btnLabel = t.done ? "Redo" : draft ? `Continue (${progTxt})` : "Start";
+        return `
+        <li class="daily-plan-item sp-dash-item ${t.done ? "done" : ""} ${draft ? "is-in-progress" : ""}" data-dash-task-id="${t.id}" title="${draft ? "Click to resume saved progress" : "Click to start"}">
           <div class="sp-dash-left">
             <input type="checkbox" class="sp-dash-check" data-dash-check-id="${t.id}" ${t.done ? "checked" : ""} />
             <span class="sp-dash-text">${t.title}${t.minutes ? ` (~${t.minutes}m)` : ""}</span>
           </div>
-          <button type="button" class="sp-dash-go" data-dash-go-id="${t.id}">
-            ${t.done ? "Redo" : "Start"}
+          <button type="button" class="sp-dash-go ${draft ? "is-continue" : ""}" data-dash-go-id="${t.id}">
+            ${btnLabel}
           </button>
         </li>
-      `
-      )
+      `;
+      })
       .join("");
 
     // Футер карточки с переходом во вкладку Study Plan
@@ -2193,6 +2492,7 @@
       cb.addEventListener("click", e => e.stopPropagation());
       cb.addEventListener("change", () => {
         const tid = cb.dataset.dashCheckId;
+        if (cb.checked) clearTaskDraft(tid);
         if (plan && activeDayObj) {
           const wasDayDone = activeDayObj.tasks.length > 0 && activeDayObj.tasks.every(t => t.done);
           const target = activeDayObj.tasks.find(t => t.id === tid);
@@ -2621,26 +2921,35 @@
       .join("");
 
     const tasksHtml = activeDay.tasks
-      .map(
-        t => `
-        <div class="sp-task-row ${t.done ? "is-done" : ""}">
+      .map(t => {
+        const draft = !t.done ? getTaskDraft(t.id) : null;
+        const progTxt = draft ? formatDraftProgress(draft) : "";
+        const progPct = draft ? getDraftPercent(draft) : 0;
+        const btnLabel = t.done ? "Redo" : draft ? `Continue (${progTxt})` : "Start";
+        return `
+        <div class="sp-task-row ${t.done ? "is-done" : ""} ${draft ? "is-in-progress" : ""}">
           <div class="sp-task-left">
             <input type="checkbox" class="sp-task-check" data-task-id="${t.id}" ${t.done ? "checked" : ""} />
             <div class="sp-task-info">
               <div class="sp-task-badges">
                 <span class="sp-badge ${t.category}">${t.badge}</span>
+                ${draft ? `<span class="sp-badge in-progress">In progress · ${progTxt}</span>` : ""}
                 <span class="sp-task-time">~${t.minutes} min</span>
               </div>
               <div class="sp-task-title">${t.title}</div>
               <div class="sp-task-desc">${t.desc}</div>
+              ${draft ? `<div class="sp-task-mini-progress"><div class="sp-task-mini-fill" style="width:${progPct}%;"></div></div>` : ""}
             </div>
           </div>
-          <button type="button" class="sp-launch-btn" data-launch-id="${t.id}">
-            ${t.done ? "Redo" : "Start"}
-          </button>
+          <div class="sp-task-actions">
+            ${draft ? `<button type="button" class="sp-reset-draft-btn" data-reset-draft-id="${t.id}" title="Restart task from scratch" aria-label="Restart task">↺</button>` : ""}
+            <button type="button" class="sp-launch-btn ${draft ? "is-continue" : ""}" data-launch-id="${t.id}">
+              ${btnLabel}
+            </button>
+          </div>
         </div>
-      `
-      )
+      `;
+      })
       .join("");
 
     container.innerHTML = `
@@ -2707,6 +3016,7 @@
 
     container.querySelectorAll(".sp-task-check").forEach(cb => {
       cb.addEventListener("change", () => {
+        if (cb.checked) clearTaskDraft(cb.dataset.taskId);
         const wasDayDone = activeDay.tasks.length > 0 && activeDay.tasks.every(t => t.done);
         const target = activeDay.tasks.find(t => t.id === cb.dataset.taskId);
         if (target) target.done = cb.checked;
@@ -2734,6 +3044,16 @@
         if (target) {
           launchTask(target, { source: "plan", dayIndex: selectedDayIndex });
         }
+      });
+    });
+
+    container.querySelectorAll(".sp-reset-draft-btn").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        const tid = btn.dataset.resetDraftId;
+        clearTaskDraft(tid);
+        renderStudyPlanTab();
+        renderDashboardDailyPlan();
       });
     });
 
@@ -2897,11 +3217,31 @@
     window.addEventListener("sat:profile-updated", e => {
       syncPlanFromProfile(e.detail);
     });
+    window.addEventListener("sat:session-progress", e => {
+      handleSessionProgress(e.detail);
+    });
     window.addEventListener("sat:session-completed", handleSessionCompleted);
     window.addEventListener("sat:returned-to-menu", handleReturnedToMenu);
     window.addEventListener("sat:vocab-activity", e => {
       handleVocabActivity(e.detail);
     });
+    window.addEventListener("sat:bank-updated", () => {
+      if (pendingResumeTaskOnLoad) {
+        const queued = pendingResumeTaskOnLoad;
+        pendingResumeTaskOnLoad = null;
+        launchTask(queued.task, queued.context);
+      }
+    });
+    const flushDraftOnLeave = () => {
+      if (activeTrackedTask && activeTrackedTask.actionType !== "vocab" && typeof window.exportActiveSessionDraft === "function") {
+        const d = window.exportActiveSessionDraft(false);
+        if (d) persistActiveSessionDraft(d);
+      }
+    };
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") flushDraftOnLeave();
+    });
+    window.addEventListener("pagehide", flushDraftOnLeave);
 
     const existing = loadPlan();
     if (existing) {
