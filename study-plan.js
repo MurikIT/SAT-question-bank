@@ -507,24 +507,6 @@
         flex: 1;
       }
 
-      .sp-switch-day-btn {
-        padding: 6px 13px;
-        border-radius: 10px;
-        border: 1px solid #2563eb;
-        background: #eff6ff;
-        color: #1d4ed8;
-        font-size: 12.5px;
-        font-weight: 700;
-        cursor: pointer;
-        white-space: nowrap;
-        transition: background-color 0.15s, color 0.15s;
-      }
-
-      .sp-switch-day-btn:hover {
-        background: #2563eb;
-        color: #ffffff;
-      }
-
       .sp-task-row.is-locked-row {
         opacity: 0.68;
       }
@@ -554,17 +536,6 @@
         background: #0f172a;
         border-color: #475569;
         color: #94a3b8;
-      }
-
-      body.dark-theme .sp-switch-day-btn {
-        background: #172554;
-        border-color: #3b82f6;
-        color: #93c5fd;
-      }
-
-      body.dark-theme .sp-switch-day-btn:hover {
-        background: #2563eb;
-        color: #ffffff;
       }
 
       body.dark-theme .sp-launch-btn.is-locked,
@@ -2863,7 +2834,7 @@
         const viewedDayNum = planNow.days[dayIndex]?.day || dayIndex + 1;
         showTaskToast(
           `Day ${activeDayNum} Is Active`,
-          `Click "Switch to Day ${viewedDayNum}" first if you want to work on Day ${viewedDayNum} today.`
+          `Click "Pin Day ${viewedDayNum} on Dashboard" first if you want to work on Day ${viewedDayNum} today.`
         );
         return;
       }
@@ -3507,9 +3478,8 @@
         <div class="sp-day-notice">
           <div class="sp-day-notice-text">
             <span>ℹ️</span>
-            <span>Previewing <strong>Day ${activeDay.day}</strong>. Auto-progress currently tracks <strong>Day ${currentActiveDayObj.day}</strong> (active on Dashboard). Switch days if you want to work on Day ${activeDay.day}.</span>
+            <span>Previewing <strong>Day ${activeDay.day}</strong>. Auto-progress currently tracks <strong>Day ${currentActiveDayObj.day}</strong> (active on Dashboard).</span>
           </div>
-          <button type="button" id="sp-switch-day-btn" class="sp-switch-day-btn">Switch to Day ${activeDay.day}</button>
         </div>`
       : "";
 
@@ -3678,10 +3648,6 @@
       syncBtn.addEventListener("click", pinSelectedDayActive);
     }
 
-    const switchDayBtn = document.getElementById("sp-switch-day-btn");
-    if (switchDayBtn) {
-      switchDayBtn.addEventListener("click", pinSelectedDayActive);
-    }
   }
 
   function renderStudyPlanTab() {
