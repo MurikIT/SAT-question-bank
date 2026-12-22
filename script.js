@@ -1431,6 +1431,11 @@ function openSectionSetup(section) {
   if (countSelect && countSelect.value) {
     activeCountFilter = countSelect.value;
   }
+  if (window.__satSetupDefaultCount) {
+    activeCountFilter = String(window.__satSetupDefaultCount);
+    if (countSelect) countSelect.value = activeCountFilter;
+    window.__satSetupDefaultCount = null;
+  }
   if (timerSelect && timerSelect.value) {
     activeTimerSetting = timerSelect.value;
   }
@@ -1466,7 +1471,18 @@ function openSectionSetup(section) {
     })
     .join("");
 
-  const counts = ["10", "20", "35", "50", "all"];
+  const counts = ["10", "15", "20", "35", "50", "all"];
+  if (
+    activeCountFilter &&
+    activeCountFilter !== "all" &&
+    !counts.includes(String(activeCountFilter))
+  ) {
+    const customNum = Number(activeCountFilter);
+    if (Number.isFinite(customNum) && customNum > 0) {
+      counts.splice(counts.length - 1, 0, String(customNum));
+      counts.sort((a, b) => (a === "all" ? 1 : b === "all" ? -1 : Number(a) - Number(b)));
+    }
+  }
   const countChipsHtml = counts
     .map(cnt => {
       const isActive = String(activeCountFilter) === cnt;
@@ -3512,6 +3528,7 @@ function initEvents() {
         st.recordedInHistory = true;
       }
       loadQuestion(currentIndex, { forceShowExplanation: isPostTestReview });
+      emitSessionProgress(true);
     };
   }
 
@@ -3985,6 +4002,17 @@ function countAnsweredInQuestionList(list) {
   return count;
 }
 
+function countCheckedInQuestionList(list) {
+  if (!Array.isArray(list) || !list.length) return 0;
+  let count = 0;
+  list.forEach((q, idx) => {
+    const qId = getQuestionId(q, idx);
+    const st = sessionState[qId];
+    if (st && st.checked) count += 1;
+  });
+  return count;
+}
+
 function exportActiveSessionDraft(forceWaitingModule2 = false) {
   if (!filteredQuestions.length || isPostTestReview) return null;
   if (!testScreen || testScreen.classList.contains("hidden")) return null;
@@ -3993,14 +4021,19 @@ function exportActiveSessionDraft(forceWaitingModule2 = false) {
     Boolean(forceWaitingModule2) ||
     Boolean(moduleTransitionModal && !moduleTransitionModal.classList.contains("hidden"));
 
-  const questionIds = filteredQuestions.map((q, idx) => getQuestionId(q, idx));
-  const idsToSave = new Set(questionIds);
+  const safeCurIdx = Math.max(0, Math.min(currentIndex, Math.max(0, filteredQuestions.length - 1)));
+  let questionIds = filteredQuestions.map((q, idx) => getQuestionId(q, idx));
+  let savedCurrentIndex = safeCurIdx;
 
   let adaptive = null;
   let answeredCount = 0;
+  let checkedCount = 0;
   let totalCount = filteredQuestions.length;
 
+  const idsToSave = new Set();
+
   if (activeModuleRun) {
+    questionIds.forEach(id => idsToSave.add(id));
     const m1List = Array.isArray(activeModuleRun.module1Questions) ? activeModuleRun.module1Questions : [];
     const m2List = Array.isArray(activeModuleRun.module2Questions) ? activeModuleRun.module2Questions : [];
     const m1Ids = m1List.map((q, idx) => getQuestionId(q, idx));
@@ -4042,15 +4075,58 @@ function exportActiveSessionDraft(forceWaitingModule2 = false) {
       totalCount = m1List.length;
       answeredCount = countAnsweredInQuestionList(m1List);
     }
+    checkedCount = answeredCount;
   } else {
     answeredCount = countAnsweredInQuestionList(filteredQuestions);
+    checkedCount = countCheckedInQuestionList(filteredQuestions);
     totalCount = filteredQuestions.length;
+
+    // Compact huge "All" sessions (e.g. 1,924 Qs) so localStorage & Firebase stay lightweight
+    const goalHint = Number(window.__satStudyPlanGoalCount) || 15;
+    const maxCompactLen = Math.max(60, goalHint + 30);
+    if (filteredQuestions.length > maxCompactLen) {
+      const keepIndices = new Set([safeCurIdx]);
+      filteredQuestions.forEach((q, idx) => {
+        const qId = getQuestionId(q, idx);
+        const st = sessionState[qId];
+        if (!st) return;
+        const hasAns =
+          (st.selectedIndex !== null && st.selectedIndex !== undefined) ||
+          Boolean(st.textAnswer && String(st.textAnswer).trim() !== "");
+        if (st.checked || hasAns || st.flagged) {
+          keepIndices.add(idx);
+        }
+      });
+
+      // Fill remaining slots with upcoming questions starting after safeCurIdx, then wrap around
+      for (let i = safeCurIdx + 1; i < filteredQuestions.length && keepIndices.size < maxCompactLen; i++) {
+        keepIndices.add(i);
+      }
+      for (let i = 0; i < safeCurIdx && keepIndices.size < maxCompactLen; i++) {
+        keepIndices.add(i);
+      }
+
+      const sortedIdx = Array.from(keepIndices).sort((a, b) => a - b);
+      questionIds = sortedIdx.map(i => getQuestionId(filteredQuestions[i], i));
+      savedCurrentIndex = Math.max(0, sortedIdx.indexOf(safeCurIdx));
+      totalCount = questionIds.length;
+    }
+
+    questionIds.forEach(id => idsToSave.add(id));
   }
 
   const compactState = {};
   idsToSave.forEach(qId => {
     const st = sessionState[qId];
     if (!st) return;
+    const hasElim = Array.isArray(st.eliminated) && st.eliminated.length > 0;
+    const hasNonDefault =
+      (st.selectedIndex !== null && st.selectedIndex !== undefined) ||
+      Boolean(st.textAnswer) ||
+      Boolean(st.checked) ||
+      Boolean(st.flagged) ||
+      hasElim;
+    if (!hasNonDefault) return;
     const entry = {
       selectedIndex: st.selectedIndex !== undefined ? st.selectedIndex : null,
       textAnswer: st.textAnswer || "",
@@ -4059,7 +4135,7 @@ function exportActiveSessionDraft(forceWaitingModule2 = false) {
       flagged: Boolean(st.flagged),
       recordedInHistory: Boolean(st.recordedInHistory)
     };
-    if (Array.isArray(st.eliminated) && st.eliminated.length) {
+    if (hasElim) {
       entry.eliminated = st.eliminated.slice();
     }
     compactState[qId] = entry;
@@ -4073,10 +4149,11 @@ function exportActiveSessionDraft(forceWaitingModule2 = false) {
     labelText: sectionLabel ? sectionLabel.textContent : "",
     timerSetting: activeTimerSetting,
     remainingSeconds: Math.max(0, Number(remainingSeconds) || 0),
-    currentIndex: Math.max(0, Math.min(currentIndex, Math.max(0, filteredQuestions.length - 1))),
+    currentIndex: savedCurrentIndex,
     questionIds,
     sessionState: compactState,
     answeredCount,
+    checkedCount,
     totalCount,
     adaptive,
     waitingForModule2: isWaitingM2

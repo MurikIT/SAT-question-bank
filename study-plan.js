@@ -1793,28 +1793,45 @@
     }
   }
 
-  function formatDraftProgress(draft) {
-    if (!draft) return "";
-    if (draft.kind === "vocab") {
-      const cur = Number(draft.progressCount) || 0;
-      const tot = Math.max(1, Number(draft.targetCount) || 1);
-      return `${Math.min(cur, tot)}/${tot}`;
-    }
-    const cur = Number(draft.answeredCount) || 0;
-    const tot = Math.max(1, Number(draft.totalCount) || (draft.questionIds ? draft.questionIds.length : 1));
-    return `${Math.min(cur, tot)}/${tot}`;
+  function resolveSessionGoalCount(task) {
+    if (!task) return null;
+    const act = task.action || {};
+    if (act.type === "module" || act.type === "vocab") return null;
+    if (act.limit && Number(act.limit) > 0) return Number(act.limit);
+    const title = String(task.title || "");
+    const m = title.match(/\b(\d+)\s*(?:questions?|qs|reading|math)/i);
+    if (m && Number(m[1]) > 0) return Number(m[1]);
+    return null;
   }
 
-  function getDraftPercent(draft) {
-    if (!draft) return 0;
+  function getDraftProgressNumbers(draft, task = null) {
+    if (!draft) return { cur: 0, tot: 1 };
     if (draft.kind === "vocab") {
       const cur = Number(draft.progressCount) || 0;
       const tot = Math.max(1, Number(draft.targetCount) || 1);
-      return Math.min(100, Math.round((cur / tot) * 100));
+      return { cur: Math.min(cur, tot), tot };
     }
-    const cur = Number(draft.answeredCount) || 0;
-    const tot = Math.max(1, Number(draft.totalCount) || (draft.questionIds ? draft.questionIds.length : 1));
-    return Math.min(100, Math.round((cur / tot) * 100));
+    const rawCur = draft.adaptive
+      ? (Number(draft.answeredCount) || 0)
+      : (typeof draft.checkedCount === "number" ? draft.checkedCount : (Number(draft.answeredCount) || 0));
+    const rawTot = Math.max(1, Number(draft.totalCount) || (draft.questionIds ? draft.questionIds.length : 1));
+    const goal = !draft.adaptive
+      ? (Number(draft.goalCount) || resolveSessionGoalCount(task) || 0)
+      : 0;
+    const tot = goal > 0 ? Math.min(rawTot, goal) : rawTot;
+    return { cur: Math.min(rawCur, tot), tot };
+  }
+
+  function formatDraftProgress(draft, task = null) {
+    if (!draft) return "";
+    const { cur, tot } = getDraftProgressNumbers(draft, task);
+    return `${cur}/${tot}`;
+  }
+
+  function getDraftPercent(draft, task = null) {
+    if (!draft) return 0;
+    const { cur, tot } = getDraftProgressNumbers(draft, task);
+    return Math.min(100, Math.round((cur / Math.max(1, tot)) * 100));
   }
 
   function setActiveTrackedTask(taskObj) {
@@ -1822,6 +1839,8 @@
     window.__satIsStudyPlanTaskActive = Boolean(
       activeTrackedTask && activeTrackedTask.actionType !== "vocab"
     );
+    window.__satStudyPlanGoalCount =
+      activeTrackedTask && activeTrackedTask.goalCount ? Number(activeTrackedTask.goalCount) : null;
   }
 
   function persistActiveSessionDraft(draft) {
@@ -1829,11 +1848,15 @@
     if (!draft || draft.kind !== "session") return;
     const hasProgress =
       (Number(draft.answeredCount) || 0) > 0 ||
+      (Number(draft.checkedCount) || 0) > 0 ||
       (Number(draft.currentIndex) || 0) > 0 ||
       Boolean(draft.waitingForModule2) ||
       Boolean(draft.adaptive && draft.adaptive.stage === 2);
     if (!hasProgress) return;
-    setTaskDraft(activeTrackedTask.taskId, draft);
+    const enriched = activeTrackedTask.goalCount
+      ? { ...draft, goalCount: activeTrackedTask.goalCount }
+      : draft;
+    setTaskDraft(activeTrackedTask.taskId, enriched);
   }
 
   function resolveVocabTargetCount(task) {
@@ -2023,12 +2046,15 @@
     });
   }
 
-  function triggerDayCompleteIfNeeded(wasAlreadyComplete, info, showToastOnlyIfOnSummary = true) {
+  function triggerDayCompleteIfNeeded(wasAlreadyComplete, info, showToastOnlyIfOnOverlay = true) {
     if (wasAlreadyComplete || !info) return false;
     const summaryEl = document.getElementById("summary-screen");
-    const isSummaryVisible = Boolean(summaryEl && !summaryEl.classList.contains("hidden"));
+    const testEl = document.getElementById("test-screen");
+    const isOverlayVisible =
+      Boolean(summaryEl && !summaryEl.classList.contains("hidden")) ||
+      Boolean(testEl && !testEl.classList.contains("hidden"));
 
-    if (showToastOnlyIfOnSummary && isSummaryVisible) {
+    if (showToastOnlyIfOnOverlay && isOverlayVisible) {
       pendingDayCelebration = info;
       showTaskToast(
         info.dayNumber ? `Day ${info.dayNumber} Complete! 🎉` : "Daily Plan Complete! 🎉",
@@ -2137,15 +2163,34 @@
     if (!activeTrackedTask || activeTrackedTask.actionType === "vocab") return;
     if (!detail || !detail.draft) return;
 
+    const d = detail.draft;
+
+    // Auto-complete non-adaptive task as soon as the student checks goalCount questions (even inside an "All" session)
+    if (!d.adaptive && activeTrackedTask.goalCount > 0) {
+      const rawTotal = Number(d.totalCount) || (d.questionIds ? d.questionIds.length : 0);
+      const targetGoal = rawTotal > 0 ? Math.min(rawTotal, activeTrackedTask.goalCount) : activeTrackedTask.goalCount;
+      const solvedCount = typeof d.checkedCount === "number" ? d.checkedCount : 0;
+      if (targetGoal > 0 && solvedCount >= targetGoal) {
+        if (draftSaveDebounceTimer) {
+          clearTimeout(draftSaveDebounceTimer);
+          draftSaveDebounceTimer = null;
+        }
+        const finished = activeTrackedTask;
+        setActiveTrackedTask(null);
+        completeTrackedTask(finished);
+        return;
+      }
+    }
+
     if (draftSaveDebounceTimer) {
       clearTimeout(draftSaveDebounceTimer);
       draftSaveDebounceTimer = null;
     }
 
     if (detail.immediate) {
-      persistActiveSessionDraft(detail.draft);
+      persistActiveSessionDraft(d);
     } else {
-      const draftCopy = detail.draft;
+      const draftCopy = d;
       draftSaveDebounceTimer = setTimeout(() => {
         draftSaveDebounceTimer = null;
         persistActiveSessionDraft(draftCopy);
@@ -2178,7 +2223,10 @@
         hadPausedTask = true;
         pausedSummary = {
           title: activeTrackedTask.title,
-          progress: formatDraftProgress(savedDraft)
+          progress: formatDraftProgress(savedDraft, {
+            title: activeTrackedTask.title,
+            action: { type: activeTrackedTask.actionType, limit: activeTrackedTask.goalCount }
+          })
         };
       }
       setActiveTrackedTask(null);
@@ -2254,12 +2302,14 @@
 
     const existingDraft = !task.done && !forceFresh ? getTaskDraft(task.id) : null;
 
+    const goalCount = resolveSessionGoalCount(task);
     const tracker = {
       taskId: task.id,
       title: task.title || "Study Plan Task",
       source,
       dayIndex,
       actionType: act.type,
+      goalCount,
       vocabMode: act.mode || "flashcards",
       targetCount: act.type === "vocab" ? resolveVocabTargetCount(task) : 1,
       progressCount: 0,
@@ -2329,6 +2379,9 @@
     }
 
     if (act.type === "section" && typeof window.openSectionSetup === "function") {
+      if (tracker.goalCount && tracker.goalCount > 0) {
+        window.__satSetupDefaultCount = String(tracker.goalCount);
+      }
       window.openSectionSetup(act.section);
       return;
     }
@@ -2372,14 +2425,14 @@
         title: "Solve 15 Reading & Writing questions",
         minutes: 18,
         done: Boolean(savedDone["def_rw"]),
-        action: { type: "section", section: "RW" }
+        action: { type: "section", section: "RW", limit: 15 }
       },
       {
         id: "def_math",
         title: "Solve 15 Math questions",
         minutes: 22,
         done: Boolean(savedDone["def_math"]),
-        action: { type: "section", section: "Math" }
+        action: { type: "section", section: "Math", limit: 15 }
       },
       {
         id: "def_mod",
@@ -2447,7 +2500,7 @@
     listEl.innerHTML = tasks
       .map(t => {
         const draft = !t.done ? getTaskDraft(t.id) : null;
-        const progTxt = draft ? formatDraftProgress(draft) : "";
+        const progTxt = draft ? formatDraftProgress(draft, t) : "";
         const btnLabel = t.done ? "Redo" : draft ? `Continue (${progTxt})` : "Start";
         return `
         <li class="daily-plan-item sp-dash-item ${t.done ? "done" : ""} ${draft ? "is-in-progress" : ""}" data-dash-task-id="${t.id}" title="${draft ? "Click to resume saved progress" : "Click to start"}">
@@ -2923,8 +2976,8 @@
     const tasksHtml = activeDay.tasks
       .map(t => {
         const draft = !t.done ? getTaskDraft(t.id) : null;
-        const progTxt = draft ? formatDraftProgress(draft) : "";
-        const progPct = draft ? getDraftPercent(draft) : 0;
+        const progTxt = draft ? formatDraftProgress(draft, t) : "";
+        const progPct = draft ? getDraftPercent(draft, t) : 0;
         const btnLabel = t.done ? "Redo" : draft ? `Continue (${progTxt})` : "Start";
         return `
         <div class="sp-task-row ${t.done ? "is-done" : ""} ${draft ? "is-in-progress" : ""}">
