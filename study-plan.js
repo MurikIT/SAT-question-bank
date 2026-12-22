@@ -476,37 +476,6 @@
         box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
       }
 
-      .sp-day-notice {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        flex-wrap: wrap;
-        padding: 12px 14px;
-        margin-bottom: 14px;
-        border-radius: 14px;
-        border: 1px solid #cbd5e1;
-        background: #f8fafc;
-        color: #334155;
-        font-size: 13px;
-        line-height: 1.45;
-      }
-
-      .sp-day-notice.is-future {
-        background: #f1f5f9;
-        border-style: dashed;
-        border-color: #94a3b8;
-        color: #475569;
-      }
-
-      .sp-day-notice-text {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        min-width: 0;
-        flex: 1;
-      }
-
       .sp-task-row.is-locked-row {
         opacity: 0.68;
       }
@@ -523,18 +492,6 @@
       body.dark-theme .sp-day-pill.is-locked:not(.active) {
         background: #0f172a;
         border-color: #334155;
-        color: #94a3b8;
-      }
-
-      body.dark-theme .sp-day-notice {
-        background: #1e293b;
-        border-color: #334155;
-        color: #cbd5e1;
-      }
-
-      body.dark-theme .sp-day-notice.is-future {
-        background: #0f172a;
-        border-color: #475569;
         color: #94a3b8;
       }
 
@@ -3430,7 +3387,6 @@
 
     const pct = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
     const activeDay = plan.days[selectedDayIndex];
-    const currentActiveDayObj = plan.days[currentActiveDayIdx] || plan.days[0];
     const isSelectedFuture = isFuturePlanDay(plan, selectedDayIndex);
     const isSelectedCurrentActive = selectedDayIndex === currentActiveDayIdx;
     const isSelectedBlocked = isSelectedFuture || !isSelectedCurrentActive;
@@ -3464,24 +3420,6 @@
         `;
       })
       .join("");
-
-    const dayNoticeHtml = isSelectedFuture
-      ? `
-        <div class="sp-day-notice is-future">
-          <div class="sp-day-notice-text">
-            <span>🔒</span>
-            <span><strong>Locked until ${formatShortDate(activeDay.date)}.</strong> Progress today only counts toward <strong>Day ${currentActiveDayObj.day}</strong> so upcoming days stay untouched until their date arrives.</span>
-          </div>
-        </div>`
-      : !isSelectedCurrentActive
-      ? `
-        <div class="sp-day-notice">
-          <div class="sp-day-notice-text">
-            <span>ℹ️</span>
-            <span>Previewing <strong>Day ${activeDay.day}</strong>. Auto-progress currently tracks <strong>Day ${currentActiveDayObj.day}</strong> (active on Dashboard).</span>
-          </div>
-        </div>`
-      : "";
 
     const tasksHtml = activeDay.tasks
       .map(t => {
@@ -3585,8 +3523,6 @@
           </div>
           <span id="sp-sync-toast" class="sp-toast hidden">✓ Pinned on Dashboard</span>
         </div>
-
-        ${dayNoticeHtml}
 
         <div class="sp-tasks-list">
           ${tasksHtml}
