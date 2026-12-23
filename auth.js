@@ -13,7 +13,8 @@ import {
   getFirestore,
   doc,
   getDoc,
-  setDoc
+  setDoc,
+  deleteField
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -32,7 +33,6 @@ const googleProvider = new GoogleAuthProvider();
 
 let currentUser = null;
 let authReady = false;
-let isRestoring = false;
 
 // Оптимизация лимитов Firestore (до 1000+ активных пользователей в день на бесплатном тарифе):
 // — Сохранение Профиля и Study Plan синхронизируется быстро (~1.2 сек) для мгновенного переноса между устройствами
@@ -44,23 +44,39 @@ const IMPORTANT_SYNC_DELAY_MS = 15000;   // 15 сек для прогресса 
 const LAZY_SYNC_DELAY_MS = 180000;       // 3 мин для счётчика времени
 const FAST_SYNC_KEYS = new Set(["sat_profile_v1", "sat_custom_study_plan_v1"]);
 const LOW_PRIORITY_KEYS = new Set(["sat_study_meta_v1"]);
-const LOCAL_ONLY_KEYS = new Set(["sat_auth_user_v1", "sat_active_tab_v1"]);
+const UNSYNCED_KEY = "sat_unsynced_v1";
+const LOCAL_ONLY_KEYS = new Set(["sat_auth_user_v1", "sat_active_tab_v1", UNSYNCED_KEY]);
 const AUTH_UI_CACHE_KEY = "sat_auth_user_v1";
 
 let fastSyncTimer = null;
 let importantSyncTimer = null;
 let lazySyncTimer = null;
-let hasPendingChanges = false;
-let lastSyncedSnapshot = "";
-let isSaving = false;
+let retrySaveTimer = null;
+let retrySaveDelayMs = 60000;
+let saveInFlight = null;
+let isRestoring = false;
+
+// cloudReady: прогресс из облака уже загружен в эту вкладку. До этого момента в облако ничего не пишем,
+// иначе почти пустой localStorage нового устройства мог бы затереть сохранённую историю.
+let cloudReady = false;
+// Последнее известное состояние облака: { ключ: значение }
+let cloudState = {};
 
 // Временное хранилище в памяти для гостей (сбрасывается при перезагрузке страницы)
 const guestMemory = new Map();
 
-const originalGetItem = localStorage.getItem.bind(localStorage);
-const originalSetItem = localStorage.setItem.bind(localStorage);
-const originalRemoveItem = localStorage.removeItem.bind(localStorage);
-const originalClear = localStorage.clear.bind(localStorage);
+const nativeGetItem = Storage.prototype.getItem;
+const nativeSetItem = Storage.prototype.setItem;
+const nativeRemoveItem = Storage.prototype.removeItem;
+const nativeClear = Storage.prototype.clear;
+
+const originalGetItem = nativeGetItem.bind(window.localStorage);
+const originalSetItem = nativeSetItem.bind(window.localStorage);
+const originalRemoveItem = nativeRemoveItem.bind(window.localStorage);
+const originalClear = nativeClear.bind(window.localStorage);
+
+// Старая версия присваивала localStorage.setItem = ...; Firefox сохранял это как обычные записи — убираем их
+["getItem", "setItem", "removeItem", "clear"].forEach((k) => originalRemoveItem(k));
 
 // Ключи, которые сохраняются даже после выхода из аккаунта (служебные Firebase и тема)
 function isPreservedKey(key) {
@@ -70,7 +86,7 @@ function isPreservedKey(key) {
 
 // Ключи, которые не отправляются в Firestore и не перезаписываются из облака
 function isCloudExcludedKey(key) {
-  return isPreservedKey(key) || LOCAL_ONLY_KEYS.has(key);
+  return isPreservedKey(key) || !key.startsWith("sat_") || LOCAL_ONLY_KEYS.has(key);
 }
 
 function writeAuthUiCache(email) {
@@ -84,7 +100,45 @@ function writeAuthUiCache(email) {
   } catch (e) {}
 }
 
-// --- 1. Сбор, очистка и восстановление localStorage ---
+// --- 1. Список несохранённых изменений ---
+// Хранится в localStorage, поэтому переживает закрытие вкладки: при следующем входе
+// эти изменения отправляются в облако, а не затираются старой облачной копией.
+// Запись: { ts — время изменения, reset — ключ удалялся, soft — изменён до загрузки облака }
+function readUnsynced(uid) {
+  try {
+    const saved = JSON.parse(originalGetItem(UNSYNCED_KEY) || "null");
+    if (saved && saved.uid === uid && saved.keys && typeof saved.keys === "object") return saved.keys;
+  } catch (e) {}
+  return {};
+}
+
+function writeUnsynced(uid, keys) {
+  try {
+    if (Object.keys(keys).length) {
+      originalSetItem(UNSYNCED_KEY, JSON.stringify({ uid, keys }));
+    } else {
+      originalRemoveItem(UNSYNCED_KEY);
+    }
+  } catch (e) {}
+}
+
+function markUnsynced(key, removed = false) {
+  if (!currentUser || isRestoring) return;
+  const keys = readUnsynced(currentUser.uid);
+  const prev = keys[key];
+  keys[key] = {
+    ts: Date.now(),
+    reset: removed || Boolean(prev && prev.reset),
+    soft: !cloudReady && (!prev || Boolean(prev.soft))
+  };
+  writeUnsynced(currentUser.uid, keys);
+}
+
+function hasUnsyncedChanges() {
+  return Boolean(currentUser) && Object.keys(readUnsynced(currentUser.uid)).length > 0;
+}
+
+// --- 2. Сбор, очистка и отправка прогресса ---
 function collectLocalProgress() {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) {
@@ -96,29 +150,11 @@ function collectLocalProgress() {
   return data;
 }
 
-function serializeProgress(obj) {
-  const sorted = {};
-  Object.keys(obj)
-    .sort()
-    .forEach((k) => {
-      sorted[k] = obj[k];
-    });
-  return JSON.stringify(sorted);
-}
-
 function clearSyncTimers() {
-  if (fastSyncTimer) {
-    clearTimeout(fastSyncTimer);
-    fastSyncTimer = null;
-  }
-  if (importantSyncTimer) {
-    clearTimeout(importantSyncTimer);
-    importantSyncTimer = null;
-  }
-  if (lazySyncTimer) {
-    clearTimeout(lazySyncTimer);
-    lazySyncTimer = null;
-  }
+  [fastSyncTimer, importantSyncTimer, lazySyncTimer, retrySaveTimer].forEach((t) => {
+    if (t) clearTimeout(t);
+  });
+  fastSyncTimer = importantSyncTimer = lazySyncTimer = retrySaveTimer = null;
 }
 
 function clearLocalProgress(preserveAuthUiCache = false) {
@@ -132,8 +168,8 @@ function clearLocalProgress(preserveAuthUiCache = false) {
   }
   keysToRemove.forEach((k) => originalRemoveItem(k));
   guestMemory.clear();
-  lastSyncedSnapshot = "";
-  hasPendingChanges = false;
+  cloudState = {};
+  cloudReady = false;
   clearSyncTimers();
   isRestoring = false;
 }
@@ -152,43 +188,87 @@ function hasSavedUserProgress() {
   return progressKeys.some((k) => originalGetItem(k) !== null);
 }
 
-async function saveProgressToCloud(force = false) {
-  if (!currentUser || isRestoring) return;
-  if (isSaving && !force) return;
+// Только ключи, которые отличаются от облака; null = ключ удалён пользователем
+function collectChanges() {
+  const local = collectLocalProgress();
+  const changes = {};
+  Object.keys(local).forEach((k) => {
+    if (local[k] !== cloudState[k]) changes[k] = local[k];
+  });
+  Object.entries(readUnsynced(currentUser.uid)).forEach(([k, entry]) => {
+    if (entry.reset && !(k in local)) changes[k] = null;
+  });
+  return changes;
+}
 
-  const progress = collectLocalProgress();
-  const snapshot = serializeProgress(progress);
+async function pushChanges(createDoc) {
+  const user = currentUser;
+  const changes = collectChanges();
+  const keys = Object.keys(changes);
+  clearSyncTimers();
 
-  if (!force && snapshot === lastSyncedSnapshot) {
-    hasPendingChanges = false;
-    return;
+  if (keys.length || createDoc) {
+    const storage = {};
+    keys.forEach((k) => {
+      storage[k] = changes[k] === null ? deleteField() : changes[k];
+    });
+    try {
+      await setDoc(
+        doc(db, "users", user.uid),
+        { email: user.email, updatedAt: new Date().toISOString(), storage },
+        { merge: true }
+      );
+    } catch (err) {
+      console.error("Cloud sync save error:", err);
+      if (currentUser === user && !retrySaveTimer) {
+        retrySaveTimer = setTimeout(() => {
+          retrySaveTimer = null;
+          saveProgressToCloud();
+        }, retrySaveDelayMs);
+        retrySaveDelayMs = Math.min(retrySaveDelayMs * 2, 900000);
+      }
+      return false;
+    }
+    if (currentUser !== user || !cloudReady) return true;
+    retrySaveDelayMs = 60000;
+    keys.forEach((k) => {
+      if (changes[k] === null) delete cloudState[k];
+      else cloudState[k] = changes[k];
+    });
   }
 
-  clearSyncTimers();
-  isSaving = true;
+  // Снимаем отметку только с того, что действительно сохранено (во время отправки могли появиться новые ответы)
+  const unsynced = readUnsynced(user.uid);
+  Object.keys(unsynced).forEach((k) => {
+    if ((originalGetItem(k) ?? null) === (cloudState[k] ?? null)) delete unsynced[k];
+  });
+  writeUnsynced(user.uid, unsynced);
+  return true;
+}
+
+// Возвращает true, если несохранённых изменений не осталось или они успешно отправлены
+async function saveProgressToCloud(createDoc = false) {
+  if (!currentUser || isRestoring) return true;
+  if (!cloudReady) return !hasUnsyncedChanges();
+  if (saveInFlight) {
+    await saveInFlight;
+    return saveProgressToCloud(createDoc);
+  }
+  saveInFlight = pushChanges(createDoc);
   try {
-    await setDoc(
-      doc(db, "users", currentUser.uid),
-      {
-        email: currentUser.email,
-        updatedAt: new Date().toISOString(),
-        storage: progress
-      },
-      { merge: true }
-    );
-    lastSyncedSnapshot = snapshot;
-    hasPendingChanges = false;
-  } catch (err) {
-    console.error("Cloud sync save error:", err);
+    return await saveInFlight;
   } finally {
-    isSaving = false;
+    saveInFlight = null;
   }
 }
 
+function withTimeout(promise, ms) {
+  return Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(false), ms))]);
+}
+
 function scheduleCloudSync(key = "") {
-  if (!currentUser || isRestoring) return;
+  if (!currentUser || isRestoring || !cloudReady) return;
   if (key && isCloudExcludedKey(key)) return;
-  hasPendingChanges = true;
 
   if (FAST_SYNC_KEYS.has(key)) {
     if (fastSyncTimer) clearTimeout(fastSyncTimer);
@@ -218,64 +298,110 @@ function scheduleCloudSync(key = "") {
   }, IMPORTANT_SYNC_DELAY_MS);
 }
 
-window.syncCloudProgressNow = () => saveProgressToCloud(true);
+window.syncCloudProgressNow = () => saveProgressToCloud();
 
-// Гарантированное сохранение при сворачивании вкладки / уходе со страницы
+// Сохранение при сворачивании вкладки / уходе со страницы.
+// Если браузер не успеет отправить запрос, изменения останутся в списке несохранённых и уйдут при следующем визите.
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden" && hasPendingChanges) {
+  if (document.visibilityState === "hidden" && hasUnsyncedChanges()) {
     saveProgressToCloud();
   }
 });
 
 window.addEventListener("pagehide", () => {
-  if (hasPendingChanges) {
+  if (hasUnsyncedChanges()) {
     saveProgressToCloud();
   }
 });
 
-// Перехватываем localStorage:
+// Перехватываем localStorage через Storage.prototype (присваивание localStorage.setItem = ... не работает в Firefox):
 // — если пользователь вошёл в аккаунт: сохраняем в localStorage + умная синхронизация с облаком
 // — если пользователь не вошёл (гость): держим прогресс только в RAM до перезагрузки страницы
-localStorage.getItem = function (key) {
-  if (authReady && !currentUser && !isCloudExcludedKey(key)) {
-    return guestMemory.has(key) ? guestMemory.get(key) : null;
+function isGuestKey(key) {
+  return authReady && !currentUser && !isCloudExcludedKey(key);
+}
+
+Storage.prototype.getItem = function (key) {
+  if (this !== window.localStorage) return nativeGetItem.call(this, key);
+  const k = String(key);
+  if (isGuestKey(k)) {
+    return guestMemory.has(k) ? guestMemory.get(k) : null;
   }
-  return originalGetItem(key);
+  return originalGetItem(k);
 };
 
-localStorage.setItem = function (key, value) {
-  if (authReady && !currentUser && !isCloudExcludedKey(key)) {
-    guestMemory.set(key, String(value));
-    return;
-  }
-  const prev = originalGetItem(key);
+Storage.prototype.setItem = function (key, value) {
+  if (this !== window.localStorage) return nativeSetItem.call(this, key, value);
+  const k = String(key);
   const next = String(value);
-  originalSetItem(key, next);
-  if (!isCloudExcludedKey(key) && prev !== next) {
-    scheduleCloudSync(key);
-  }
-};
-
-localStorage.removeItem = function (key) {
-  if (authReady && !currentUser && !isCloudExcludedKey(key)) {
-    guestMemory.delete(key);
+  if (isGuestKey(k)) {
+    guestMemory.set(k, next);
     return;
   }
-  const hadKey = originalGetItem(key) !== null;
-  originalRemoveItem(key);
-  if (!isCloudExcludedKey(key) && hadKey) {
-    scheduleCloudSync(key);
+  const prev = originalGetItem(k);
+  originalSetItem(k, next);
+  if (!isCloudExcludedKey(k) && prev !== next) {
+    markUnsynced(k);
+    scheduleCloudSync(k);
   }
 };
 
-localStorage.clear = function () {
+Storage.prototype.removeItem = function (key) {
+  if (this !== window.localStorage) return nativeRemoveItem.call(this, key);
+  const k = String(key);
+  if (isGuestKey(k)) {
+    guestMemory.delete(k);
+    return;
+  }
+  const hadKey = originalGetItem(k) !== null;
+  originalRemoveItem(k);
+  if (!isCloudExcludedKey(k) && hadKey) {
+    markUnsynced(k, true);
+    scheduleCloudSync(k);
+  }
+};
+
+Storage.prototype.clear = function () {
+  if (this !== window.localStorage) return nativeClear.call(this);
   if (authReady && !currentUser) {
     guestMemory.clear();
     return;
   }
   originalClear();
-  scheduleCloudSync("");
 };
+
+// --- 3. Объединение локального прогресса с облачным при входе ---
+function mergeProgress(key, cloudVal, localVal) {
+  try {
+    const cloud = JSON.parse(cloudVal);
+    const local = JSON.parse(localVal);
+    if (key === "sat_question_bank_history_v1") {
+      const questions = { ...cloud.questions };
+      Object.entries(local.questions || {}).forEach(([id, rec]) => {
+        const other = questions[id];
+        if (!other || (rec.updatedAt || 0) > (other.updatedAt || 0)) questions[id] = rec;
+      });
+      return JSON.stringify({ ...cloud, questions });
+    }
+    if (key === "sat_vocab_progress_v1") {
+      return JSON.stringify({ ...cloud, ...local });
+    }
+  } catch (e) {}
+  return null;
+}
+
+// Какое значение должно остаться после входа (undefined = ключа нет)
+function resolveValue(key, cloudVal, localVal, entry, cloudTs) {
+  if (!entry) return cloudVal;
+  if (localVal === undefined) {
+    return entry.reset && !entry.soft && entry.ts >= cloudTs ? undefined : cloudVal;
+  }
+  if (cloudVal === undefined) return localVal;
+  if (!entry.soft && entry.ts >= cloudTs && (entry.reset || key !== "sat_question_bank_history_v1")) {
+    return localVal;
+  }
+  return mergeProgress(key, cloudVal, localVal) ?? cloudVal;
+}
 
 async function syncOnLogin(user) {
   writeAuthUiCache(user.email);
@@ -283,57 +409,89 @@ async function syncOnLogin(user) {
 
   // Если в этой вкладке уже синхронизировались — не тратим лишнее чтение Firestore при перезагрузке
   if (alreadySynced) {
-    lastSyncedSnapshot = serializeProgress(collectLocalProgress());
+    cloudState = collectLocalProgress();
+    const pending = Object.keys(readUnsynced(user.uid));
+    pending.forEach((k) => delete cloudState[k]);
+    cloudReady = true;
+    if (pending.length) await saveProgressToCloud();
     return;
   }
 
-  const userRef = doc(db, "users", user.uid);
-  const snap = await getDoc(userRef);
+  const snap = await getDoc(doc(db, "users", user.uid));
+  if (currentUser !== user) return;
+  const unsynced = readUnsynced(user.uid);
 
   if (snap.exists() && snap.data().storage) {
-    const cloudStorage = snap.data().storage;
+    const cloud = {};
+    Object.entries(snap.data().storage).forEach(([k, v]) => {
+      if (!isCloudExcludedKey(k) && typeof v === "string") cloud[k] = v;
+    });
+    const cloudTs = Date.parse(snap.data().updatedAt) || 0;
+    const local = collectLocalProgress();
+    const stillUnsynced = {};
     let changed = false;
 
     isRestoring = true;
-    const localKeys = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && !isCloudExcludedKey(k)) localKeys.push(k);
-    }
-    localKeys.forEach((k) => {
-      if (!(k in cloudStorage)) {
-        originalRemoveItem(k);
+    try {
+      new Set([...Object.keys(local), ...Object.keys(cloud), ...Object.keys(unsynced)]).forEach((k) => {
+        const target = resolveValue(k, cloud[k], local[k], unsynced[k], cloudTs);
+        if (target !== cloud[k]) {
+          stillUnsynced[k] = { ts: unsynced[k].ts, reset: Boolean(unsynced[k].reset), soft: false };
+        }
+        if (target === local[k]) return;
+        if (target === undefined) originalRemoveItem(k);
+        else originalSetItem(k, target);
         changed = true;
-      }
-    });
+      });
+    } finally {
+      isRestoring = false;
+    }
 
-    for (const [key, val] of Object.entries(cloudStorage)) {
-      if (isCloudExcludedKey(key)) continue;
-      if (originalGetItem(key) !== val) {
-        originalSetItem(key, val);
-        changed = true;
-      }
-    }
     guestMemory.clear();
     writeAuthUiCache(user.email);
-    lastSyncedSnapshot = serializeProgress(collectLocalProgress());
-    hasPendingChanges = false;
-    isRestoring = false;
-
+    writeUnsynced(user.uid, stillUnsynced);
+    cloudState = cloud;
+    cloudReady = true;
     sessionStorage.setItem("sat_synced_uid", user.uid);
+
+    if (Object.keys(stillUnsynced).length) {
+      await withTimeout(saveProgressToCloud(), 8000);
+    }
     if (changed) {
       window.location.reload();
     }
   } else {
     // Новый аккаунт — начинаем с чистого прогресса и создаём запись в облаке
-    clearLocalProgress(true);
+    // (кроме случая, когда первое сохранение этого же аккаунта не дошло до облака)
+    const keepLocal = Object.values(unsynced).some((entry) => !entry.soft);
+    if (!keepLocal) clearLocalProgress(true);
     writeAuthUiCache(user.email);
+    cloudState = {};
+    cloudReady = true;
     sessionStorage.setItem("sat_synced_uid", user.uid);
     await saveProgressToCloud(true);
   }
 }
 
-// --- 2. Интерфейс (кнопка + модальное окно) ---
+// Если облако недоступно при входе — повторяем попытку, но не посреди теста (после загрузки страница обновляется)
+async function syncOnLoginWithRetry(user, delayMs = 5000) {
+  if (currentUser !== user || cloudReady) return;
+  const testScreen = document.getElementById("test-screen");
+  const isTesting = delayMs > 5000 && testScreen && !testScreen.classList.contains("hidden");
+  let nextDelay = delayMs;
+  if (!isTesting) {
+    try {
+      await syncOnLogin(user);
+      return;
+    } catch (err) {
+      console.error("Cloud sync load error:", err);
+      nextDelay = Math.min(delayMs * 2, 120000);
+    }
+  }
+  setTimeout(() => syncOnLoginWithRetry(user, nextDelay), delayMs);
+}
+
+// --- 4. Интерфейс (кнопка + модальное окно) ---
 function createAuthUI() {
   const widget = document.createElement("div");
   widget.id = "auth-widget";
@@ -526,8 +684,14 @@ function renderAuthWidget(user) {
     `;
     document.getElementById("auth-logout-btn").addEventListener("click", async () => {
       clearSyncTimers();
-      if (hasPendingChanges) {
-        await saveProgressToCloud(true);
+      const saved = await withTimeout(saveProgressToCloud(), 8000);
+      if (
+        !saved &&
+        !window.confirm("Your latest progress could not be saved to the cloud. Sign out anyway and lose it?")
+      ) {
+        writeAuthUiCache(user.email);
+        scheduleCloudSync();
+        return;
       }
       clearLocalProgress(false);
       sessionStorage.removeItem("sat_synced_uid");
@@ -542,19 +706,21 @@ function renderAuthWidget(user) {
   }
 }
 
-// --- 3. Запуск ---
+// --- 5. Запуск ---
 document.addEventListener("DOMContentLoaded", () => {
   createAuthUI();
 
   onAuthStateChanged(auth, async (user) => {
     currentUser = user;
     authReady = true;
+    cloudReady = false;
+    cloudState = {};
     writeAuthUiCache(user ? user.email : "");
     renderAuthWidget(user);
     window.dispatchEvent(new CustomEvent("sat:auth-changed", { detail: { email: user ? user.email : "" } }));
 
     if (user) {
-      await syncOnLogin(user);
+      await syncOnLoginWithRetry(user);
     } else {
       sessionStorage.removeItem("sat_synced_uid");
       const hadProgress = hasSavedUserProgress();

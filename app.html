@@ -10,7 +10,8 @@
   </script>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
-  <link rel="stylesheet" href="auth.css">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link rel="stylesheet" href="auth.css?v=20261223">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SAT Tutor — Digital SAT Question Bank, Adaptive Modules &amp; Vocab</title>
@@ -24,9 +25,15 @@
   <meta name="robots" content="noindex, follow" />
   <link rel="icon" type="image/png" href="icongb.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
-  <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="dashboard.css" />
-  <link rel="stylesheet" href="vocab-games.css" />
+  <link rel="stylesheet" href="style.css?v=20261223" />
+  <link rel="stylesheet" href="dashboard.css?v=20261223" />
+  <link rel="stylesheet" href="vocab-games.css?v=20261223" />
+  <!-- Start downloading data and Firebase early, in parallel with the scripts below -->
+  <link rel="preload" href="questions.json" as="fetch" crossorigin="anonymous" fetchpriority="low" />
+  <link rel="preload" href="questions_math.json" as="fetch" crossorigin="anonymous" fetchpriority="low" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 </head>
@@ -1230,12 +1237,13 @@
     </div>
   </div>
 
-  <script src="script.js"></script>
-  <script src="dashboard.js"></script>
-  <script src="vocab.js"></script>
-  <script type="module" src="auth.js"></script>
-  <script src="subtopics.js"></script>
-  <script src="study-plan.js"></script>
-  <script src="mobile.js"></script>
+  <!-- Change ?v= on a file whenever you edit it: browsers and Cloudflare cache CSS/JS for 4 hours -->
+  <script src="script.js?v=20261223"></script>
+  <script src="dashboard.js?v=20261223"></script>
+  <script src="vocab.js?v=20261223"></script>
+  <script type="module" src="auth.js?v=20261223"></script>
+  <script src="subtopics.js?v=20261223"></script>
+  <script src="study-plan.js?v=20261223"></script>
+  <script src="mobile.js?v=20261223"></script>
 </body>
 </html>

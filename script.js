@@ -611,7 +611,8 @@ function convertHtmlMathTagsToLatex(html) {
 
 function replaceBlurryMathImagesWithLatex(html) {
   if (!html || typeof html !== "string") return "";
-  let out = stripScreenReaderGraphDescriptions(html);
+  // Comments such as <!-- $m$ --> get mangled by the LaTeX cleanup and would swallow everything after them
+  let out = stripScreenReaderGraphDescriptions(html.replace(/<!--[\s\S]*?-->/g, c => (c.includes("$") ? "" : c)));
 
   out = out.replace(/(?:\\?\$|&#36;)(?=\s*(?:\d|<(?:math|img|span|i|b|strong)\b))/gi, '<code class="currency-dollar">$</code>');
 
@@ -1865,7 +1866,7 @@ function formatOptionText(optText, idx) {
   let raw = String(optText ?? "").trim();
   raw = replaceBlurryMathImagesWithLatex(raw);
   raw = raw
-    .replace(/<\/?p[^>]*>/gi, " ")
+    .replace(/<\/?p(?=[\s>\/])[^>]*>/gi, " ") // only <p>, not <path>
     .replace(/<\$\/p>/gi, "$")
     .replace(/&lt;\/?p[^&]*&gt;/gi, " ")
     .trim();
@@ -1931,7 +1932,81 @@ function enhanceVisualGraphs(rootEl) {
   });
 }
 
+/* ---------- Heavy question media (images/q/*) ----------
+   Large SVG graphs are stored outside questions_math.json. In the JSON they are
+   <svg ... data-ext-svg="HASH"></svg>; the contents are loaded from images/q/HASH.svg
+   only when the question is shown (and prefetched for the next questions). */
+const extSvgText = new Map();
+const extSvgPending = new Map();
+const prefetchedImages = new Set();
+
+function fetchExtSvg(hash, attemptsLeft = 3) {
+  if (extSvgText.has(hash)) return Promise.resolve(extSvgText.get(hash));
+  if (extSvgPending.has(hash)) return extSvgPending.get(hash);
+  const attempt = left =>
+    fetch(`images/q/${hash}.svg`)
+      .then(r => (r.ok ? r.text() : Promise.reject(new Error(`${hash}.svg HTTP ${r.status}`))))
+      .catch(err => {
+        if (left <= 1) throw err;
+        return new Promise(res => setTimeout(res, 1000)).then(() => attempt(left - 1));
+      });
+  const pending = attempt(attemptsLeft)
+    .then(text => {
+      extSvgText.set(hash, text);
+      return text;
+    })
+    .finally(() => extSvgPending.delete(hash));
+  extSvgPending.set(hash, pending);
+  return pending;
+}
+
+function fillExtSvg(svgEl, text) {
+  const tmp = document.createElement("template");
+  tmp.innerHTML = replaceBlurryMathImagesWithLatex(text);
+  const source = tmp.content.querySelector("svg");
+  if (!source) return;
+  svgEl.removeAttribute("data-ext-svg");
+  svgEl.replaceChildren(...source.childNodes);
+}
+
+function hydrateExtSvgs(rootEl) {
+  if (!rootEl) return;
+  rootEl.querySelectorAll("svg[data-ext-svg]").forEach(svgEl => {
+    const hash = svgEl.getAttribute("data-ext-svg");
+    if (extSvgText.has(hash)) {
+      fillExtSvg(svgEl, extSvgText.get(hash));
+      return;
+    }
+    fetchExtSvg(hash)
+      .then(text => {
+        if (!svgEl.isConnected || !svgEl.hasAttribute("data-ext-svg")) return;
+        fillExtSvg(svgEl, text);
+        renderMath(svgEl);
+      })
+      .catch(err => console.warn("Could not load graph:", err));
+  });
+}
+
+function prefetchQuestionMedia(q) {
+  if (!q) return;
+  [q.passageHtml, q.question, q.explanation, ...(Array.isArray(q.options) ? q.options : [])].forEach(html => {
+    if (typeof html !== "string") return;
+    for (const m of html.matchAll(/data-ext-svg="(\w+)"/g)) {
+      fetchExtSvg(m[1]).catch(() => {});
+    }
+    if (!html.includes("images/q/")) return;
+    // Formula images are converted to LaTeX, so only prefetch those that stay images
+    for (const m of replaceBlurryMathImagesWithLatex(html).matchAll(/images\/q\/\w+\.webp/g)) {
+      if (prefetchedImages.has(m[0])) continue;
+      prefetchedImages.add(m[0]);
+      new Image().src = m[0];
+    }
+  });
+}
+
 function renderAllMath() {
+  hydrateExtSvgs(testScreen);
+  hydrateExtSvgs(summaryScreen);
   renderMath(testScreen);
   renderMath(summaryScreen);
   enhanceVisualGraphs(testScreen);
@@ -2581,8 +2656,15 @@ function loadQuestion(index, opts = {}) {
   }
 
   renderQuestionSquares();
-  renderAllMath();
+  // The summary screen renders its own math when it opens, so only the test screen is processed here
+  hydrateExtSvgs(testScreen);
+  renderMath(testScreen);
+  enhanceVisualGraphs(testScreen);
   emitSessionProgress(false);
+
+  setTimeout(() => {
+    for (let i = index; i <= index + 2; i++) prefetchQuestionMedia(filteredQuestions[i]);
+  }, 0);
 }
 
 function buildRandomizedSession(section, domain, difficulty, rawCount) {
